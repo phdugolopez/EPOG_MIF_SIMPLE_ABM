@@ -21,12 +21,9 @@ LOW, HIGH = "#6da7ec", "#184f95"
 LINE, MARKER, RING = 1.5, 6.5, 1.5        # points: 2 px lines, 8 px markers, 2 px surface ring
 WIDTH = 6.3                               # inches: the text width of the report
 FOLDER = pathlib.Path("outputs/figures")
-PRICING = {"cost_edge": "cost-edge cutting", "normal_price": "normal-price cutting",
-           "systematic": "systematic cutting", "universal": "universal undercutting"}
-# The price rules are ordered by how many firms may cut: one hue, from light (only a cost
-# leader cuts) to dark (every firm cuts). The ramp passes the ordinal checks on white.
-RULE_COLOUR = {"cost_edge": "#79aeec", "normal_price": "#3d86df", "systematic": "#1f5fb0",
-               "universal": "#0f3a73"}
+POPULATION_COLOUR = {"all_unit_cost": UNIT_COST, "mixed": INK, "all_profit_rate": PROFIT_RATE}
+POPULATION_WORDS = {"all_unit_cost": "all unit-cost", "mixed": "mixed",
+                    "all_profit_rate": "all profit-rate"}
 
 
 def apply() -> None:
@@ -59,6 +56,20 @@ def read(path) -> list[dict]:
 def number(value) -> float:
     """A cell as a number; nan when it is empty."""
     return float(value) if value not in ("", None) else float("nan")
+
+
+def by_cell(path) -> dict:
+    """The rows of a cells.csv, by (cell, population)."""
+    return {(row["cell"], row["population"]): row for row in read(path)}
+
+
+def control_band(axis, rows: list[dict], x: list[float], label=None) -> None:
+    """The range of the controls' Wilson intervals at each x, as a grey wash. rows: for each
+    x, the rows of the two controls."""
+    low = [min(number(row["won_low"]) for row in pair) for pair in rows]
+    high = [max(number(row["won_high"]) for row in pair) for pair in rows]
+    axis.fill_between(x, low, high, color=MUTED, alpha=0.18, linewidth=0, zorder=1,
+                      label=label)
 
 
 def dots(axis, x, y, colour, low=None, high=None, line=True, label=None):

@@ -76,7 +76,7 @@ def main(seed: int = 0):
     posted = [ratio * level for ratio, level in zip(series(rows, "price_over_reg"), regulating)]
     null.plot(periods, regulating, color=style.MUTED, label="price of production")
     null.plot(periods, posted, color=style.SECONDARY, label="price, weighted by sales")
-    null.set_title("Without technical change, every firm on the unit-cost rule (E0)")
+    null.set_title("Without technical change, every firm on the unit-cost rule (E0a)")
     lowest = min(value for value in posted if value == value)
     null.set_ylim(lowest - 3.0, 1.12 * max(value for value in posted if value == value))
     null.legend(ncols=2, **legend)

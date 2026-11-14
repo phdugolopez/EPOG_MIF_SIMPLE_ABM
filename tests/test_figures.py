@@ -55,5 +55,54 @@ class TestFigures(unittest.TestCase):
         self.assert_drawn(fig6_morris.main(self.base))
         self.assertEqual(set(fig6_morris.WORDS), set(NAMES))
 
+
+@unittest.skipUnless(HAS_MATPLOTLIB, "matplotlib is not installed with this interpreter")
+class TestFiguresOfTheExperiments(unittest.TestCase):
+    """Figures 3, 5, 7 and 8, table 3 and the read script, on every experiment cut to 30
+    periods and 2 seeds."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.directory = tempfile.TemporaryDirectory()
+        cls.base = pathlib.Path(cls.directory.name)
+        for name in ("E0", "E1", "E2", "E3", "E6", "E7", "robustness"):
+            run_experiment(name, seeds=2, jobs=4, folder=cls.base / name, quiet=True,
+                           experiments={name: short(EXPERIMENTS[name])})
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.directory.cleanup()
+
+    def setUp(self):
+        from figures import style
+        patch = mock.patch.object(style, "FOLDER", self.base / "figures")
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def assert_drawn(self, path):
+        for suffix in (".pdf", ".png"):
+            self.assertGreater(path.with_suffix(suffix).stat().st_size, 5000)
+
+    def test_figures_3_5_7_and_8(self):
+        from figures import (fig3_bias_lambda, fig5_decomposition, fig7_knowledge,
+                             fig8_price_of_production)
+        for module in (fig3_bias_lambda, fig5_decomposition, fig7_knowledge,
+                       fig8_price_of_production):
+            self.assert_drawn(module.main(self.base))
+
+    def test_table_3_has_a_row_a_check(self):
+        from figures import tab3_robustness
+        path = tab3_robustness.main(self.base, self.base / "figures")
+        lines = path.read_text().splitlines()
+        self.assertEqual(len(lines), 2 + len(tab3_robustness.ROWS))
+        self.assertIn("No overtime", path.read_text())
+
+    def test_the_read_script_writes_its_tables(self):
+        from experiments import read_v5
+        text = read_v5.main(self.base).read_text()
+        for heading in ("## The gate", "## E1", "### H1", "### H7", "Verdict"):
+            self.assertIn(heading, text)
+
+
 if __name__ == "__main__":
     unittest.main()

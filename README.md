@@ -17,7 +17,7 @@ comments and docstrings excluded.
 - Decisions, readings and departures: `docs/design/v5-choices.md`.
 - Files, interfaces, tests, stages and how each hypothesis is read: `docs/design/v5-plan.md`.
 - Why the baseline is what it is: `docs/literature/2026-11-13_baseline-literature-review.md`.
-- Results: `docs/results/v5-results.md` (stage 7).
+- Results: `docs/results/v5-results.md`.
 - Rules for the build: `CLAUDE.md`.
 
 The other files of `docs/design/` and `docs/results/` are the records of versions 2 to 4.
