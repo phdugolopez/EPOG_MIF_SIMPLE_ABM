@@ -140,7 +140,6 @@ class TestSettings(unittest.TestCase):
         self.assertEqual(convert("bias", "0.5"), 0.5)
         self.assertEqual(convert("periods", "30"), 30)
         self.assertEqual(convert("entry_label", "even"), "even")
-        self.assertIs(convert("scrap_idle", "false"), False)
         self.assertEqual(convert("public_lag", "3"), 3)
         self.assertIsNone(convert("public_lag", "none"))
         self.assertIsInstance(convert("plant_life", "7"), int)
@@ -148,7 +147,7 @@ class TestSettings(unittest.TestCase):
 
     def test_a_wrong_name_or_a_value_of_the_wrong_type_is_refused(self):
         for name, text in (("u_target", "0.9"), ("pricing", "universal"), ("periods", "3.5"),
-                           ("bias", "low"), ("start", "D1"), ("scrap_idle", "no")):
+                           ("bias", "low"), ("start", "D1")):
             with self.assertRaises(ValueError, msg=name):
                 convert(name, text)
 

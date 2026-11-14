@@ -212,7 +212,7 @@ class TestRunRowOfAWholeRun(unittest.TestCase):
         self.assertEqual(row["entries"], row["entries_shaikh"] + row["entries_okishio"])
         self.assertEqual(row["exits"], row["exits_shaikh"] + row["exits_okishio"])
         self.assertEqual(row["firms_end"], 30 + row["entries"] - row["exits"])
-        by_reason = row["retired_age"] + row["retired_cost"] + row["retired_idle"]
+        by_reason = row["retired_age"] + row["retired_idle"]
         self.assertAlmostEqual(by_reason, 1.0, places=12)
         self.assertEqual(row["dk_accumulation"], row["dk_ordered"] + row["dk_retired"])
         for key in ("open_share", "war_freq", "leader_cheapest", "lost_share",
@@ -391,7 +391,7 @@ class TestCells(unittest.TestCase):
     def test_the_experiments_have_the_runs_of_section_9_of_the_plan(self):
         counts = {name: runs(experiment) for name, experiment in EXPERIMENTS.items()}
         self.assertEqual(counts, {"E0": 200, "E1": 3000, "E2": 1800, "E3": 1800, "E6": 800,
-                                  "E7": 2400, "robustness": 4950})
+                                  "E7": 2400, "robustness": 5550})
 
     def test_e7_is_true_and_none_at_two_biases(self):
         self.assertEqual(EXPERIMENTS["E7"]["knowledge_none_beta_0.5"]["overrides"],

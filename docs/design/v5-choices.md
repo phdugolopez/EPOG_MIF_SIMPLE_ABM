@@ -94,6 +94,14 @@ Filled in stage 5, with the counts, before any mixed population is run.
 
 | Rule | Reading | Counts | Outcome | Date |
 | --- | --- | --- | --- | --- |
+| R3, idle scrapping | E0a and E0b without R3 (experiment `R3`, seeds 10,000 to 10,049) | Seeds passing every line, all unit-cost and all profit-rate: E0a 49 and 50, E0b **25 and 3**. Without R3, E0b fails G1 (26, 3), G2 (27, 4), G3 (48, 21) and G5 (29, 7) | The gate does not hold: **R3 stays**. Its switch leaves the code; the rule is always on | 14 Nov |
+| R2, scrapping below operating cost | E0a and E0b without R2, on the model step 1 leaves (R3 kept): experiment `R2`. Retirements by reason pooled over E0 (R2 and R3 on), `experiments/open_rules.py` | Gate without R2: E0a 46 and 50, E0b 46 and 48, the counts of E0 line by line. Share of capacity retired on cost with R2: **0.0000** in each of the four groups (age 0.83, idle 0.17 pooled); the runs without R2 are identical to those with it | The gate holds and fewer than 1 % of retirements come from R2: **R2 is removed**, with its switch, its equation and its counter. R2 never acts because a firm's price never falls below the unit cost of its best plant, which is above the operating cost of every plant it owns | 14 Nov |
+| X4, the entrant's label | E0a and E0b with the incumbent drawn evenly, on the model steps 1 and 2 leave: experiment `X4` | E0a 46 and 50, E0b 46 and 48, the counts of `R2` line by line. In a control both labels follow one rule, so the label an entrant copies changes no rule and the gate cannot tell the two draws apart: the runs are the same | The gate holds: **the even draw becomes the default**, the draw by share a robustness check (cell `entry_label_share`) | 14 Nov |
+
+**The frozen model** (tag `v5-frozen`): R3 always on, R2 removed, `entry_label` = even by
+default. The reference test of v4 still holds: R2 never acted in v4's tables either (their
+column `cap_retired_cost` is zero throughout), so the test compares every column but that
+one, and reading 24 is not needed.
 
 ## Open
 

@@ -475,3 +475,29 @@ status 0.
 **The gate holds**, by one seed in E0a's unit-cost population (46 of 50, where 45 are
 needed): the four seeds that fail it fail G3 on the crossings (2 to 4). Capacity over demand
 without technical change averages 1.17 and 1.15, up to 1.36.
+
+## 16. The runs of stage 5: the open rules and the frozen model
+
+Section 8 of the specification, in its order, on E0a and E0b alone (seeds 10,000 to
+10,049, two controls, 200 runs a reading, no error). Seeds passing every line, all
+unit-cost and all profit-rate; the outcomes and their reasons are rows of `v5-choices.md`.
+
+| Step | Reading | E0a | E0b | Outcome |
+| --- | --- | --- | --- | --- |
+| 1 | Without R3 (idle scrapping) | 49, 50 | **25, 3** | The gate fails: R3 stays, its switch goes |
+| 2 | Without R2 (below operating cost), R3 kept | 46, 50 | 46, 48 | The gate holds; R2 retired 0.0000 of capacity with it: R2 goes |
+| 3 | Parent of an entrant drawn evenly | 46, 50 | 46, 48 | The gate holds: the even draw is the default |
+
+Without R3 the profit-rate population without technical change is fine, but with technical
+change idle plants stay on the books: r_new rises above the band (G1 holds in 26 and 3
+seeds), the price leaves its band (G3 in 48 and 21) and demand lost or capacity fails G5
+(29 and 7). R2 never acts: a firm's price never falls below the unit cost of its best plant,
+which is above the operating cost of every plant, so no plant is ever below cost; the runs
+without it are those with it. In a control both labels follow one rule, so the gate cannot
+tell the two draws of X4 apart; the rule of section 8 makes the even draw the default.
+
+**The frozen model** (tag `v5-frozen`): R3 always on, R2 removed with its switch, equation
+and counter, `entry_label` = even (share is a robustness check). E0a and E0b on it: 46 and
+50, 46 and 48, line by line as in section 15.1. The v4 reference still holds, column
+`cap_retired_cost` apart, which is zero throughout v4's tables. 408 tests pass; the model
+code counts 871 lines.

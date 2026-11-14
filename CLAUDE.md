@@ -85,12 +85,9 @@ The harness starts its workers by `spawn`: call it from a module or a script fil
 
 ## Where the build stands
 
-Stages 0 to 4 are done; **the gate does not hold at the baseline, so the build stopped
-there**, as the planning prompt says. Stages 0 to 3: the plan and the register; the v4
-reference (`tests/fixtures/`, reproduced exactly under `knowledge` = true, one firm per
-pair, a payout of 0.5); the deletion; `knowledge`, 30 firms and a payout of 0.4, the
-`reserve` levels `flow` and `all_funds`, the six measures. Stage 4: the gate as columns of
-the run row and `experiments/gate.py`. On seeds 10,000 to 10,049 E0b holds (46 and 48 of
-50) and E0a does not (35 and 46): in the all-unit-cost population 14 seeds have capacity
-above 1.2 times demand (G5) and 4 too few price crossings (G3). The read is in section 15
-of `docs/design/v5-plan.md`. Stages 5 to 7 wait for the group's decision on the gate.
+Stages 0 to 5 are done. The gate failed at stage 4 on G5's ceiling of 1.2 in E0a; Ugo
+judged the overcapacity admissible and G5 lost its ceiling (departure of 14 November in
+`v5-choices.md`); the gate then holds (E0a 46 and 50, E0b 46 and 48 of 50). Stage 5 settled
+the open rules on the gate: R3 stays, R2 is removed, the entrant's parent is drawn evenly
+by default. The frozen model is tagged `v5-frozen`. The reads are in sections 15 and 16 of
+`docs/design/v5-plan.md`. Stage 6 runs the experiments of section 7.

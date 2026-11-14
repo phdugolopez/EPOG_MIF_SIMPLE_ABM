@@ -1,9 +1,8 @@
-"""Plants that leave: the three reasons, the switches of R2 and R3, and the depreciation
-reserve (v5-model.md, section 2, "Step 4, plants that leave, and the reserve")."""
+"""Plants that leave: age and idleness, R2 removed on the gate, and the depreciation reserve
+(v5-model.md, section 2, "Step 4, plants that leave, and the reserve")."""
 import unittest
 
 from equations.common_capital_stays import capital_stays
-from equations.scrapping_below_cost import periods_below_cost
 from equations.scrapping_idle_plants import periods_idle
 from equations.scrapping_retirement import retirement_reason
 from helpers import add_firm, cash_total, empty_industry, industry, tallied
@@ -15,31 +14,16 @@ RBAR = 0.16
 
 
 class TestRules(unittest.TestCase):
-    def test_periods_below_cost_are_consecutive(self):
-        self.assertEqual(periods_below_cost(0, 60.0, 64.25), 1)
-        self.assertEqual(periods_below_cost(1, 60.0, 64.25), 2)
-        self.assertEqual(periods_below_cost(1, 64.25, 64.25), 0)
-        self.assertEqual(periods_below_cost(1, 70.0, 64.25), 0)
-
     def test_periods_idle_are_consecutive(self):
         self.assertEqual(periods_idle(0, 0.0), 1)
         self.assertEqual(periods_idle(1, 0.0), 2)
         self.assertEqual(periods_idle(1, 3.5), 0)
 
-    def test_a_plant_leaves_by_age_then_cost_then_idleness(self):
-        self.assertEqual(retirement_reason(10, 10, 0, 0, 2, True, True), "age")
-        self.assertEqual(retirement_reason(10, 10, 2, 2, 2, True, True), "age")
-        self.assertEqual(retirement_reason(4, 10, 2, 2, 2, True, True), "cost")
-        self.assertEqual(retirement_reason(4, 10, 1, 2, 2, True, True), "idle")
-        self.assertIsNone(retirement_reason(9, 10, 1, 1, 2, True, True))
-
-    def test_a_switch_that_is_off_removes_its_reason(self):
-        self.assertEqual(retirement_reason(4, 10, 2, 2, 2, False, True), "idle")
-        self.assertIsNone(retirement_reason(4, 10, 2, 0, 2, False, True))
-        self.assertEqual(retirement_reason(4, 10, 0, 2, 2, True, False), None)
-        self.assertEqual(retirement_reason(4, 10, 2, 2, 2, True, False), "cost")
-        self.assertIsNone(retirement_reason(4, 10, 2, 2, 2, False, False))
-        self.assertEqual(retirement_reason(10, 10, 2, 2, 2, False, False), "age")
+    def test_a_plant_leaves_by_age_then_idleness(self):
+        self.assertEqual(retirement_reason(10, 10, 0, 2), "age")
+        self.assertEqual(retirement_reason(10, 10, 2, 2), "age")
+        self.assertEqual(retirement_reason(4, 10, 2, 2), "idle")
+        self.assertIsNone(retirement_reason(9, 10, 1, 2))
 
 
 class TestScrapPlants(unittest.TestCase):
@@ -60,23 +44,14 @@ class TestScrapPlants(unittest.TestCase):
         self.assertEqual(firm.plants, [])
         self.assertEqual(tallied(ind, "cap_retired_age", label="shaikh"), 40.0)
 
-    def test_a_plant_leaves_after_two_periods_with_the_price_below_its_operating_cost(self):
+    def test_a_plant_below_its_operating_cost_is_not_offered_and_leaves_idle(self):
+        """R2 is removed: at a price of 60 a plant of C does not run and leaves after two
+        periods without output."""
         ind, firm = self.firm(price=60.0)
         self.step(ind, firm, 0.0)
-        self.assertEqual([plant.below_cost for plant in firm.plants], [1, 1])
         self.step(ind, firm, 0.0)
         self.assertEqual(firm.plants, [])
-        self.assertEqual(tallied(ind, "cap_retired_cost", label="shaikh"), 40.0)
-
-    def test_one_period_above_the_cost_resets_the_count(self):
-        ind, firm = self.firm(price=60.0)
-        self.step(ind, firm, 0.0)
-        firm.price = 70.0
-        self.step(ind, firm, 40.0)
-        firm.price = 60.0
-        self.step(ind, firm, 0.0)
-        self.assertEqual(len(firm.plants), 2)
-        self.assertEqual([plant.below_cost for plant in firm.plants], [1, 1])
+        self.assertEqual(tallied(ind, "cap_retired_idle", label="shaikh"), 40.0)
 
     def test_a_plant_leaves_after_two_periods_without_output(self):
         ind, firm = self.firm()
@@ -108,28 +83,6 @@ class TestScrapPlants(unittest.TestCase):
         ind, firm = self.firm(price=70.0)
         self.step(ind, firm, 40.0)
         self.step(ind, firm, 40.0)
-        self.assertEqual(len(firm.plants), 2)
-
-    def test_without_r2_a_plant_below_its_operating_cost_stays(self):
-        """At a price of 60 a plant of C is not offered: it is below cost and idle. Without
-        R2 it leaves idle; without R2 and R3 it stays."""
-        for switches, reason in (({}, "cap_retired_cost"),
-                                 ({"scrap_below_cost": False}, "cap_retired_idle")):
-            ind, firm = self.firm(price=60.0, **switches)
-            self.step(ind, firm, 0.0)
-            self.step(ind, firm, 0.0)
-            self.assertEqual(firm.plants, [])
-            self.assertEqual(tallied(ind, reason), 40.0)
-        ind, firm = self.firm(price=60.0, scrap_below_cost=False, scrap_idle=False)
-        for _ in range(4):
-            self.step(ind, firm, 0.0)
-        self.assertEqual(len(firm.plants), 2)
-
-    def test_without_r3_an_idle_plant_stays(self):
-        ind, firm = self.firm(scrap_idle=False)
-        for _ in range(4):
-            self.step(ind, firm, 20.0)
-        self.assertEqual([plant.idle for plant in firm.plants], [0, 4])
         self.assertEqual(len(firm.plants), 2)
 
     def test_initial_plants_retire_on_the_dates_their_staggered_ages_give(self):
@@ -225,12 +178,12 @@ class TestRemovePlant(unittest.TestCase):
                 self.assertEqual(tallied(ind, "cap_retired"), 20.0)
 
     def test_the_tally_counts_the_capacity_that_leaves_by_reason(self):
-        for reason in ("age", "cost", "idle"):
+        for reason in ("age", "idle"):
             ind, firm = self.leave(0.20, reason=reason)
             self.assertEqual(tallied(ind, "cap_retired", label="shaikh"), 20.0)
             self.assertEqual(tallied(ind, "cap_retired_" + reason, label="shaikh"), 20.0)
             by_reason = sum(tallied(ind, "cap_retired_" + other)
-                            for other in ("age", "cost", "idle"))
+                            for other in ("age", "idle"))
             self.assertEqual(by_reason, 20.0)
             self.assertEqual(tallied(ind, "cap_retired", label="okishio"), 0.0)
 

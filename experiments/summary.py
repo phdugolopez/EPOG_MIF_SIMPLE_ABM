@@ -280,7 +280,6 @@ def run_row(rows: list[dict], params, seed: int, mutant: str | None = None) -> d
         "exits": total(rows, "exits"),
         "open_share": mean([row["r_new"] is None or row["r_new"] >= params.rbar for row in u]),
         "retired_age": ratio(total(rows, "cap_retired_age"), retired),
-        "retired_cost": ratio(total(rows, "cap_retired_cost"), retired),
         "retired_idle": ratio(total(rows, "cap_retired_idle"), retired),
         "g_ucs": growth(techniques, "ucs"),
         "g_kappa": growth(techniques, "kappa"),

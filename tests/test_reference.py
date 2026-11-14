@@ -19,6 +19,8 @@ from parameters import Parameters
 
 FIXTURE = pathlib.Path(__file__).resolve().parent / "fixtures" / "v4_reference.json.gz"
 SEEDS = range(5)
+# The columns of rules removed since stage 2: R2, which never acted in v4's tables.
+REMOVED = ("cap_retired_cost",)
 # The settings under which version 5 is version 4.
 V4_SETTINGS = {"knowledge": "true", "firms_per_pair": 1, "payout": 0.5, "entry_label": "share"}
 
@@ -47,8 +49,16 @@ class TestReference(unittest.TestCase):
             with self.subTest(seed=seed):
                 self.assertEqual(len(rows), len(reference))
                 for row, expected in zip(rows, reference):
-                    actual = {key: row[key] for key in expected}
-                    self.assertEqual(actual, expected, f"t={expected['t']}")
+                    # The columns of the reference that the model still has.
+                    kept = {key: value for key, value in expected.items() if key not in REMOVED}
+                    actual = {key: row[key] for key in kept}
+                    self.assertEqual(actual, kept, f"t={expected['t']}")
+
+    def test_the_removed_rules_never_acted_in_the_reference(self):
+        """R2 was removed in stage 5 (v5-choices.md): no plant left on cost in v4's runs."""
+        for rows in stored().values():
+            for column in REMOVED:
+                self.assertEqual({row[column] for row in rows}, {0.0})
 
     def test_the_reference_has_five_seeds_of_200_periods_and_two_labels(self):
         tables = stored()

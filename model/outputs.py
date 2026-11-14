@@ -15,7 +15,7 @@ from equations.common_unit_cost import unit_cost
 from parameters import LABELS
 
 # The flows of a period, in the order of their columns in the period table.
-KEYS = ("dividends", "cap_retired", "cap_retired_age", "cap_retired_cost", "cap_retired_idle",
+KEYS = ("dividends", "cap_retired", "cap_retired_age", "cap_retired_idle",
         "cap_released", "withdrawn", "cap_ordered", "cap_exit", "cap_entry",
         "orders", "orders_dearer", "drawn", "kept", "entries", "exits",
         "written_off", "hurdle_orders", "expected_orders")

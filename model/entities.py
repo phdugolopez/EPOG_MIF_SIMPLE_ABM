@@ -30,7 +30,6 @@ class Plant:
     age: int = 0                       # periods in operation
     output: float = 0.0                # this period, overtime included
     profit: float = 0.0                # this period, after depreciation; r_new reads it
-    below_cost: int = 0                # consecutive periods with the price below its cost
     idle: int = 0                      # consecutive periods without output
 
 

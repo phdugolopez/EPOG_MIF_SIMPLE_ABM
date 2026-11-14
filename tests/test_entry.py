@@ -262,7 +262,8 @@ class TestEntrantPrice(unittest.TestCase):
 class TestEntrantLabel(unittest.TestCase):
     def label(self, u_parent, u_flip=0.5, **overrides):
         """Three incumbents: a unit-cost firm with 0.8 of the market and two profit-rate
-        firms with 0.1 each."""
+        firms with 0.1 each. The draw by share unless the test says otherwise."""
+        overrides.setdefault("entry_label", "share")
         ind = empty_industry(**overrides)
         add_firm(ind, "shaikh", plants=8, share=0.8)
         add_firm(ind, "okishio", plants=1, share=0.1)
@@ -290,6 +291,11 @@ class TestEntrantLabel(unittest.TestCase):
             self.assertEqual(self.label(0.5, u_flip, mutation=1.0), "okishio")
             self.assertEqual(self.label(0.5, u_flip, mutation=1.0, entry_label="even"),
                              "shaikh")
+
+    def test_the_even_draw_is_the_default_since_stage_5(self):
+        """v5-choices.md, outcomes of the open rules: X4."""
+        ind = empty_industry()
+        self.assertEqual(ind.params.entry_label, "even")
 
     def test_the_default_mutation_flips_two_draws_in_a_hundred(self):
         self.assertEqual(self.label(0.5, u_flip=0.019), "okishio")

@@ -24,9 +24,7 @@ OPTIONS = {
     "reserve": ("conditional", "flow", "all_funds"),
     "tech_change": ("marx", "none"),
     "entry_price": ("undercut", "lowest"),
-    "entry_label": ("share", "even"),
-    "scrap_below_cost": (True, False),
-    "scrap_idle": (True, False),
+    "entry_label": ("even", "share"),
 }
 
 
@@ -59,9 +57,7 @@ class Parameters:
     payout: float = 0.4                     # d, S6; robustness 0.5; Morris 0.25-0.75
 
     # Step 4, scrapping and the reserve
-    scrap_periods: int = 2
-    scrap_below_cost: bool = True           # R2, open (v5-model.md, section 8)
-    scrap_idle: bool = True                 # R3, open (v5-model.md, section 8)
+    scrap_periods: int = 2                  # R3: periods without output before a plant leaves
     reserve: str = "conditional"            # conditional | flow | all_funds (robustness)
 
     # Step 5, technical change and investment
@@ -79,7 +75,7 @@ class Parameters:
     entry_window: int = 5                   # r_new: plants aged this or less
     entry_size: float = 0.5                 # entrant's capacity over the mean capacity
     entry_price: str = "undercut"           # undercut | lowest (robustness)
-    entry_label: str = "share"              # share | even
+    entry_label: str = "even"               # even | share (robustness); settled on the gate
     exit_share: float = 0.01
     min_firms: int = 2
 

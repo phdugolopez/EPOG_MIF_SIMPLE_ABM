@@ -21,7 +21,7 @@ NUMBERS = [{"u_max": 1.0}, {"u_max": 1.4}, {"public_lag": None}, {"lam": 0.5}, {
            {"chi": 0.25}, {"chi": 0.5}, {"payout": 0.25}, {"payout": 0.75}]
 CELLS = ({}, {"rule_okishio": "unit_cost"}, {"rule_shaikh": "profit_rate"},
          {"entry_label": "even"}, {"entry_price": "lowest"}, {"lam": 1.0},
-         {"scrap_below_cost": False, "scrap_idle": False}, {"tech_change": "none"},
+         {"entry_label": "share"}, {"tech_change": "none"},
          {"public_lag": None})
 
 

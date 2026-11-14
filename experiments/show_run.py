@@ -49,10 +49,6 @@ def convert(name: str, text: str):
     kind = types_of[name]
     if isinstance(kind, types.UnionType):       # int | None: the lag before a design is public
         return None if text.lower() == "none" else int(text)
-    if kind is bool:                            # the switches of the open rules
-        if text.lower() not in ("true", "false"):
-            raise ValueError(f"{name} = {text}: expected true or false")
-        return text.lower() == "true"
     if kind not in (int, float, str):
         raise ValueError(f"{name} cannot be set from the command line")
     return kind(text)
@@ -455,8 +451,7 @@ def draw(period_rows: list[dict], firm_rows: list[dict], params: Parameters, tit
                                          series(rows[label], "cap_entry"))]
         axis.plot(periods, moving_mean(over(ordered, demand)), color=colour[label],
                   label=f"ordered, {name[label]}")
-    reasons = (("age", style.INK, ()), ("cost", style.SECONDARY, (4, 2)),
-               ("idle", style.MUTED, (1, 1.5)))
+    reasons = (("age", style.INK, ()), ("idle", style.MUTED, (1, 1.5)))
     for reason, grey, dashes in reasons:
         leaving = [-value for value in over(both("cap_retired_" + reason), demand)]
         axis.plot(periods, moving_mean(leaving), color=grey, linewidth=1.0, dashes=dashes,

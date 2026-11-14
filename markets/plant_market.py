@@ -45,7 +45,7 @@ def withdraw(industry, firm, amount: float) -> float:
 
 
 def remove_plant(industry, firm, plant, reason: str) -> None:
-    """A plant leaves its firm; reason is "age", "cost" or "idle".
+    """A plant leaves its firm; reason is "age" or "idle".
 
     Under `reserve` = conditional its depreciation reserve joins the funds if capital stays
     in the industry, and is otherwise paid to the rest of the economy (R4); under `flow` and

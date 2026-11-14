@@ -249,7 +249,7 @@ class TestNoOvertime(unittest.TestCase):
 
 POPULATIONS = ({}, {"rule_okishio": "unit_cost"}, {"rule_shaikh": "profit_rate"})
 SETTINGS = ({}, {"tech_change": "none"}, {"entry_label": "even"}, {"entry_price": "lowest"},
-            {"scrap_below_cost": False, "scrap_idle": False}, {"knowledge": "true"},
+            {"entry_label": "share"}, {"knowledge": "true"},
             {"knowledge": "none"}, {"reserve": "flow"}, {"reserve": "all_funds"})
 CELLS = [dict(population, **setting) for population in POPULATIONS for setting in SETTINGS]
 

@@ -22,7 +22,7 @@ OTHER = {LABELS[0]: LABELS[1], LABELS[1]: LABELS[0]}
 RULES = [{name: level} for name, levels in OPTIONS.items() if not name.startswith("rule_")
          for level in levels]
 ONCE_EACH = ({"u_max": 1.0}, {"public_lag": None}, {"lam": 1.0}, {"firms_per_pair": 1},
-             {"scrap_below_cost": False, "scrap_idle": False})
+             {"payout": 0.5}, {"chi": 0.5})
 
 
 def swapped(params: Parameters) -> Parameters:

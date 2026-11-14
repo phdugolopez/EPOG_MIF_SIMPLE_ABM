@@ -64,7 +64,8 @@ EXPERIMENTS = {
                  "private_designs": {"public_lag": None},
                  "firms_6": {"firms_per_pair": 1},
                  "payout_0.5": {"payout": 0.5},
-                 "chi_0.5": {"chi": 0.5}}, ALL, 200),
+                 "chi_0.5": {"chi": 0.5},
+                 "entry_label_share": {"entry_label": "share"}}, ALL, 200),
         **cells({"firms_60": {"firms_per_pair": 10}}, ALL, 50),
     },
 }

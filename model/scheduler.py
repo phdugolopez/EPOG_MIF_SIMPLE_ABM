@@ -28,7 +28,6 @@ from equations.investment_retained_earnings import plants_affordable
 from equations.pricing_cutting import cutting_price
 from equations.pricing_entitlement import entitled_cost_edge, entitled_own_price
 from equations.pricing_visible_cost import visible_cost
-from equations.scrapping_below_cost import periods_below_cost
 from equations.scrapping_idle_plants import periods_idle
 from equations.scrapping_retirement import retirement_reason
 from markets.entry_exit import create_entrant, remove_firm, rescale_shares
@@ -342,25 +341,20 @@ def scrap_plants(industry) -> None:
     """Step 4, plants that leave (v5-model.md, section 2, "Step 4, plants that leave, and the
     reserve").
 
-    A plant leaves at age T (R1), after scrap_periods consecutive periods with its owner's
-    price below its operating cost (R2, if its switch is on), or after as many consecutive
-    periods without output (R3, if its switch is on). Its reserve follows R4 and its book
-    value is written off (markets.plant_market.remove_plant).
+    A plant leaves at age T (R1), or after scrap_periods consecutive periods without output
+    (R3); R2 was removed on the gate. Its reserve follows R4 and its book value is written
+    off (markets.plant_market.remove_plant).
 
-    Reads age, output, the owner's price and r_new. Writes below_cost and idle; plants;
-    funds or cash; write_offs.
+    Reads age, output and r_new. Writes idle; plants; funds or cash; write_offs.
     """
     p = industry.params
 
-    # Each plant counts its periods below cost and without output, and leaves if a reason
-    # holds. The list is copied because a plant that leaves is taken out of firm.plants.
+    # Each plant counts its periods without output, and leaves if a reason holds. The list
+    # is copied because a plant that leaves is taken out of firm.plants.
     for firm in industry.firms:
         for plant in list(firm.plants):
-            plant.below_cost = periods_below_cost(plant.below_cost, firm.price,
-                                                  plant.technique.ucs)
             plant.idle = periods_idle(plant.idle, plant.output)
-            reason = retirement_reason(plant.age, p.plant_life, plant.below_cost, plant.idle,
-                                       p.scrap_periods, p.scrap_below_cost, p.scrap_idle)
+            reason = retirement_reason(plant.age, p.plant_life, plant.idle, p.scrap_periods)
             if reason is not None:
                 remove_plant(industry, firm, plant, reason)
 
