@@ -118,7 +118,7 @@ class TestGateMeasures(unittest.TestCase):
             ("g2",): {"r_new": lambda t: 0.16 + 0.0005 * (t - 39.5)},          # psi = 1
             ("g3",): {"price_over_reg": lambda t: 1.6 if t % 6 < 3 else 0.95},  # mean 1.275
             ("g4",): {"profit": lambda t: 20.0},                                # rate 0.20
-            ("g5",): {"capacity": lambda t: 60.0},                              # 1.26 of demand
+            ("g5",): {"capacity": lambda t: 40.0},                              # 0.84 of demand
         }
         for lines, columns in cases.items():
             gate = measures(**columns)
@@ -132,6 +132,11 @@ class TestGateMeasures(unittest.TestCase):
         self.assertEqual(failing(measures(rate_high=lambda t: 0.10)), ["g4"])  # no spread
         self.assertEqual(failing(measures(lost=lambda t: 12.0)), ["g5"])       # 0.126 lost
         self.assertEqual(failing(measures(capacity=lambda t: 0.44 * 95.0)), ["g5"])
+
+    def test_overcapacity_is_admissible(self):
+        """v5-choices.md, departures, 14 Nov: G5 has no ceiling on capacity."""
+        self.assertEqual(failing(measures(capacity=lambda t: 60.0)), [])     # 1.26 of demand
+        self.assertEqual(failing(measures(capacity=lambda t: 100.0)), [])    # 2.1 of demand
 
     def test_the_ends_of_a_band_hold(self):
         self.assertEqual(failing(measures(lost=lambda t: 9.5)), [])

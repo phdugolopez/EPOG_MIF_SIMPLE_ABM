@@ -18,7 +18,7 @@ GATE_START = 20
 GATE_TOLERANCE = 0.10
 GATE_CROSSINGS_MIN = 5
 GATE_LOST_MAX = 0.10
-GATE_CAPACITY_BAND = (0.9, 1.2)
+GATE_CAPACITY_MIN = 0.9          # no ceiling: v5-choices.md, departures, 14 Nov
 GATE_LINES = ("g1", "g2", "g3", "g4", "g5", "g6")
 INVADED_ABOVE = 0.1
 REVERSION_PAIRS = 3
@@ -148,11 +148,6 @@ def crossings(ratios: list[float | None]) -> int:
     return sum(before != now for before, now in zip(sides, sides[1:]))
 
 
-def within(value: float | None, band: tuple[float, float]) -> bool:
-    """Whether a measure is defined and inside a band, its two ends included."""
-    return value is not None and band[0] <= value <= band[1]
-
-
 def near(value: float | None, target: float, tolerance: float) -> bool:
     """Whether a measure is defined and within a share `tolerance` of a target, the bound
     included."""
@@ -204,7 +199,8 @@ def gate_measures(u: list[dict], o: list[dict], rbar: float, capacity_end: float
                         and columns["g4_rate_industry"] < r_new
                         and columns["g4_spread"] is not None and columns["g4_spread"] > 0.0)
     columns["g5_ok"] = (columns["g5_lost"] is not None and columns["g5_lost"] <= GATE_LOST_MAX
-                        and within(columns["g5_capacity"], GATE_CAPACITY_BAND))
+                        and columns["g5_capacity"] is not None
+                        and columns["g5_capacity"] >= GATE_CAPACITY_MIN)
     columns["g6_ok"] = capacity_end > 0.0
     held = [columns[line + "_ok"] for line in GATE_LINES]
     columns["gate_pass"] = all(held)

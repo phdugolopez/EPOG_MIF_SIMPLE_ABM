@@ -103,3 +103,4 @@ The four points of section 9 of the specification wait for the group; none block
 
 | What | Why | Date |
 | --- | --- | --- |
+| G5 loses its ceiling: the line holds when demand lost is at most 0.10 and mean capacity over demand is at least 0.9. Capacity over demand, its mean and its range, is still reported beside the gate | Decided by Ugo after the read of stage 4 (`v5-plan.md`, section 15): the overcapacity of the industry without technical change is admissible. With the ceiling of 1.2, E0a failed in the all-unit-cost population (35 of 50), 14 seeds on capacity (1.21 to 1.36). The ceiling was a convention of the group with no source (`v5-model.md`, section 5). This change was decided knowing that it makes E0a's verdict turn; no share won had been computed | 14 Nov |

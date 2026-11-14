@@ -24,7 +24,7 @@ from math import ceil, fsum, isclose, log, nan, sqrt
 
 from experiments.harness import write_csv
 from experiments.populations import POPULATIONS
-from experiments.summary import (GATE_CAPACITY_BAND, GATE_CROSSINGS_MIN, GATE_LOST_MAX,
+from experiments.summary import (GATE_CAPACITY_MIN, GATE_CROSSINGS_MIN, GATE_LOST_MAX,
                                  GATE_START, GATE_TOLERANCE, run_row)
 from model.model import build
 from model.outputs import KEYS, sum_flows
@@ -225,7 +225,7 @@ def read_out(row: dict, params: Parameters, title: str, prices: list[dict] = ())
         ("G4 industry rate", "g4_rate_industry", "below G1"),
         ("G5 demand lost", "g5_lost", f"at most {GATE_LOST_MAX}"),
         ("G5 capacity over demand", "g5_capacity",
-         f"{GATE_CAPACITY_BAND[0]} to {GATE_CAPACITY_BAND[1]}"),
+         f"at least {GATE_CAPACITY_MIN}"),
         ("G6 capacity at the end", "g6_capacity_end", "above 0"),
     ]
     text = [title, "",

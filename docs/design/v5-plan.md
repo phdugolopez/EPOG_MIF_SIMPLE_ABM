@@ -227,7 +227,7 @@ Read on periods 20 to 199 of each run (the `t` of the period table), in
 | G2 | `g2_psi`, `g2_a`, `g2_longrun`: least squares of d_t on d_{t−1} and a constant, d = r_new − r̄, on the pairs of consecutive periods both in the window with r_new defined | ψ < 1 and \|a / (1 − ψ)\| ≤ 0.1 r̄; undefined (fails) with fewer than 3 pairs or no spread in d_{t−1} |
 | G3 | `g3_price`: mean of `price_over_reg`; `g3_crossings`: crossings of 1, counted as in v4 | \|`g3_price` − 1\| ≤ 0.10 and `g3_crossings` ≥ 5 |
 | G4 | `g4_rate_industry`: mean over the periods of Σ profit / Σ capital; `g4_spread`: mean of `rate_high` − `rate_low` | `g4_rate_industry` < `g1_r_new` and `g4_spread` > 0 |
-| G5 | `g5_lost`: Σ lost / Σ demand; `g5_capacity`: mean of capacity at step 3 over demand | `g5_lost` ≤ 0.10 and 0.9 ≤ `g5_capacity` ≤ 1.2 |
+| G5 | `g5_lost`: Σ lost / Σ demand; `g5_capacity`: mean of capacity at step 3 over demand | `g5_lost` ≤ 0.10 and `g5_capacity` ≥ 0.9 (no ceiling since the departure of 14 November in `v5-choices.md`; the specification had 0.9–1.2) |
 | G6 | `g6_capacity_end`: capacity in operation and on order after step 6 of the last period | > 0 |
 
 `g<n>_ok` says whether a line holds and `gate_pass` whether all six do. Reported, not
@@ -455,3 +455,23 @@ an experiment seed.
 that ceiling, without technical change, in the all-unit-cost population. Whether to keep
 the gate as it is, change a convention, or change the model is the group's decision, to
 take before the runs continue; the build does not settle it by looking at this result.
+
+### 15.1 The gate after the departure on G5 (14 November)
+
+Ugo judged the overcapacity admissible; G5 lost its ceiling (`v5-choices.md`, departures).
+The same 200 runs again, seeds 10,000 to 10,049, no error; `experiments.gate` ends with
+status 0.
+
+| Line | E0a, unit cost | E0a, profit rate | E0b, unit cost | E0b, profit rate |
+| --- | --- | --- | --- | --- |
+| G1 | 50 | 50 | 46 | 48 |
+| G2 | 50 | 50 | 46 | 49 |
+| G3 | 46 | 50 | 50 | 50 |
+| G4 | 50 | 50 | 50 | 50 |
+| G5 (no ceiling) | 50 | 50 | 47 | 50 |
+| G6 | 50 | 50 | 50 | 50 |
+| **Every line** | **46** | **50** | **46** | **48** |
+
+**The gate holds**, by one seed in E0a's unit-cost population (46 of 50, where 45 are
+needed): the four seeds that fail it fail G3 on the crossings (2 to 4). Capacity over demand
+without technical change averages 1.17 and 1.15, up to 1.36.
