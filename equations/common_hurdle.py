@@ -4,8 +4,9 @@
     h   = 0                                      under the unit-cost rule
     h   = max(0, max over the menu of r_j(p^e))  under the profit-rate rule
 
-Source: v4-final-model.md, "The one rule that differs". p is the firm's own price and p_R
-the price of production of the regulating technique.
+Source: v5-model.md, section 2, "Step 5, technical change and investment", rules T3 and T4;
+v4-final-model.md, "The one rule that differs". p is the firm's own price and p_R the price of
+production of the regulating technique.
 """
 from equations.common_profit_rate import profit_rate_at_price
 

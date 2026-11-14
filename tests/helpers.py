@@ -25,12 +25,12 @@ def industry(seed: int = 0, **overrides) -> Industry:
 
 
 def empty_industry(seed: int = 0, **overrides) -> Industry:
-    """An industry with the public menu (C, D1, D2 at the general rate of the parameters), a
+    """An industry with the public menu (C, D1, D2), a
     demand of 100, an empty tally and no firm."""
     p = replace(Parameters(), **overrides)
     stream = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=(0,)))
     ind = Industry(p, seed, stream, demand_0=100.0, demand=100.0)
-    ind.public = initial_menu(p)
+    ind.public = initial_menu()
     return ind
 
 

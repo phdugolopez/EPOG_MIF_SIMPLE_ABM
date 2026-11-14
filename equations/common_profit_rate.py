@@ -1,7 +1,8 @@
 """Profit rate of a technique at a price: r = (p - uc) / kappa.
 
-Source: v4-final-model.md, "The one rule that differs". It is the rate at normal output,
-after depreciation, on the capital per unit of normal output.
+Source: v5-model.md, section 2, "Step 5, technical change and investment", rule T3;
+v4-final-model.md, "The one rule that differs". It is the rate at normal output, after
+depreciation, on the capital per unit of normal output.
 """
 from equations.common_unit_cost import unit_cost
 

@@ -1,4 +1,4 @@
-"""One period of the industry (v4-final-model.md, "Schedule").
+"""One period of the industry (v5-model.md, section 2, "The rules").
 
 A period is the tuple STEPS, run in order, then close_period. Every step computes all firms
 from the state at the start of the step, so the order of industry.firms never matters. The
@@ -18,21 +18,14 @@ from equations.common_regulating_price import price_of_production, regulating_te
 from equations.common_technique_choice import choose_technique, frontier, technique_cost
 from equations.common_unit_cost import unit_cost
 from equations.demand_replicator import competitiveness, replicator_shares
-from equations.entry_bankruptcy import bankrupt
 from equations.entry_exit_rule import leaving
 from equations.entry_new_plant_rate import new_plant_rate
 from equations.entry_probability import entry_probability
-from equations.investment_accelerator import plants_wanted
-from equations.investment_draw_categories import draw_categories
 from equations.investment_draw_marx import draw_marx
-from equations.investment_draw_neutral import draw_neutral
 from equations.investment_retained_earnings import plants_affordable
 from equations.pricing_cutting import cutting_price
-from equations.pricing_entitlement import (entitled_cost_edge, entitled_normal_price,
-                                           entitled_systematic)
-from equations.pricing_floor import mean_unit_cost_floor, operating_cost_floor, unit_cost_floor
-from equations.pricing_universal import universal_price
-from equations.scrapping_below_cost import periods_below_cost, scrap_cost
+from equations.pricing_entitlement import entitled_cost_edge
+from equations.scrapping_below_cost import periods_below_cost
 from equations.scrapping_idle_plants import periods_idle
 from equations.scrapping_retirement import retirement_reason
 from markets.entry_exit import create_entrant, remove_firm, rescale_shares
@@ -45,20 +38,21 @@ from parameters import EPS, LABELS, MONEY_EPS
 
 
 def start_period(industry) -> None:
-    """Step 0, the start of the period (v4-final-model.md, "Schedule", step 0).
+    """Step 0, the start of the period (v4-final-model.md, "Schedule", step 0; v5-model.md,
+    rules S3 and T2).
 
-    Demand is D_t. The plants ordered last period are delivered, an entrant's included, so an
-    entrant of t - 1 has a plant in operation at step 1. A design joins the public menu
-    public_lag periods after its first plant produced.
+    Demand is constant. The plants ordered last period are delivered, an entrant's included,
+    so an entrant of t - 1 has a plant in operation at step 1. A design joins the public
+    menu public_lag periods after its first plant produced.
 
-    Reads time, growth, pending_plants, waiting and public_lag. Writes demand; plants and
+    Reads time, pending_plants, waiting and public_lag. Writes demand; plants and
     pending_plants; first_run; public, waiting and known; an empty tally.
     """
     p = industry.params
     t = industry.time
 
-    # Demand grows at the rate g from D_0.
-    industry.demand = industry.demand_0 * (1.0 + p.growth) ** t
+    # Demand is exogenous and constant.
+    industry.demand = industry.demand_0
 
     # The plants ordered last period are in operation from now on.
     for firm in industry.firms:
@@ -98,18 +92,18 @@ class Quote(NamedTuple):
     """What step 1 reads about one firm, taken before any price changes."""
     firm: Firm
     price: float           # the price it posted last period
-    cost: float            # the unit cost of its best plant
+    cost: float            # the unit cost of its best plant: also its floor
     normal_price: float    # the price of production of its best plant
-    floor: float           # the lowest price it may cut to
     spare: bool            # whether it had spare capacity last period
 
 
 def set_prices(industry) -> None:
-    """Step 1, pricing (v4-final-model.md, "Schedule", step 1).
+    """Step 1, pricing (v5-model.md, section 2, "Step 1, pricing").
 
     Every firm with a plant in operation posts a price from last period's prices and last
-    period's shortage, under the rule that `pricing` names and above the floor that
-    `price_floor` names. A firm without a plant in operation keeps its price.
+    period's shortage (P1), follows the lowest rival price down to the unit cost of its best
+    plant (P2), and undercuts it with a cost edge (P3). A firm without a plant in operation
+    keeps its price.
 
     Reads each firm's price, util and plants (unit cost, kappa, last output), and
     industry.excess. Writes firm.price and firm.cut.
@@ -118,7 +112,7 @@ def set_prices(industry) -> None:
 
     # Read every firm before any price changes: the firms move at the same time.
     # Only the firms with a plant in operation set a price.
-    quotes = [read_quote(firm, p) for firm in industry.firms if firm.plants]
+    quotes = [read_quote(firm, industry) for firm in industry.firms if firm.plants]
 
     # No firm has cut yet this period.
     for firm in industry.firms:
@@ -128,85 +122,47 @@ def set_prices(industry) -> None:
     for own in quotes:
         # A firm's rivals are the other firms with a plant in operation.
         rivals = [other for other in quotes if other.firm is not own.firm]
-        if p.pricing == "universal":
-            price, has_cut = universal_step(own, quotes, industry.excess, p)
-        else:
-            price, has_cut = cutting_step(own, rivals, industry.excess, p)
+        price, has_cut = cutting_step(own, rivals, industry.excess, p)
         own.firm.price = price
         own.firm.cut = has_cut
 
 
-def read_quote(firm, p) -> Quote:
+def read_quote(firm, industry) -> Quote:
     """The quote of a firm with a plant in operation."""
+    p = industry.params
     # The best plant has the lowest unit cost; a tie goes to the lower capital per unit.
     best = min(firm.plants, key=lambda plant: (plant_unit_cost(plant, p), plant.technique.kappa))
     cost = plant_unit_cost(best, p)
-
-    if p.price_floor == "operating_cost":
-        # The operating costs of the plants that ran last period, and of every plant it owns.
-        ran = [plant.technique.ucs for plant in firm.plants if plant.output > EPS]
-        owned = [plant.technique.ucs for plant in firm.plants]
-        floor = operating_cost_floor(ran, owned)
-    elif p.price_floor == "mean_unit_cost":
-        # The unit costs of every plant it owns, weighted by normal capacity.
-        floor = mean_unit_cost_floor([plant_unit_cost(plant, p) for plant in firm.plants],
-                                     [plant.capacity for plant in firm.plants])
-    else:
-        floor = unit_cost_floor([plant_unit_cost(plant, p) for plant in firm.plants])
-
     return Quote(
         firm=firm,
         price=firm.price,
         cost=cost,
         normal_price=cost + p.rbar * best.technique.kappa,
-        floor=floor,
         spare=firm.util < p.u_full,
     )
 
 
 def cutting_step(own: Quote, rivals: list[Quote], excess: float, p) -> tuple[float, bool]:
-    """The price of a firm under one of the three cutting rules, and whether it cut."""
+    """The price of a firm, and whether it cut."""
     return cutting_price(
         previous=own.price,
         rival_prices=[rival.price for rival in rivals],
         entitled=is_entitled(own, rivals, p),
         excess=excess,
-        floor=own.floor,
+        floor=own.cost,
         cut=p.price_cut,
         shortage_step=p.shortage_step,
     )
 
 
 def is_entitled(own: Quote, rivals: list[Quote], p) -> bool:
-    """Whether the price rule lets the firm undercut the lowest price of its rivals."""
+    """Whether the firm may undercut the lowest price of its rivals (P3)."""
     if not rivals:
         return False
     lowest = min(rival.price for rival in rivals)
     # The unit costs of the rivals that posted that lowest price.
     costs_at_lowest = [rival.cost for rival in rivals if isclose(rival.price, lowest)]
-
-    if p.pricing == "systematic":
-        return entitled_systematic(own.spare)
-    if p.pricing == "normal_price":
-        return entitled_normal_price(own.spare, own.cost, costs_at_lowest, lowest,
-                                     own.normal_price)
     return entitled_cost_edge(own.spare, own.cost, costs_at_lowest)
-
-
-def universal_step(own: Quote, quotes: list[Quote], excess: float, p) -> tuple[float, bool]:
-    """The price of a firm under universal undercutting, and whether it cut."""
-    # L, the lowest price posted last period by a firm with a plant in operation.
-    lowest = min(quote.price for quote in quotes)
-    return universal_price(
-        previous=own.price,
-        lowest=lowest,
-        floor=own.floor,
-        excess=excess,
-        alone=len(quotes) == 1,
-        cut=p.price_cut,
-        rise=p.shortage_rise,
-        cap=p.monopoly_cap,
-    )
 
 
 def plant_unit_cost(plant, p) -> float:
@@ -215,7 +171,7 @@ def plant_unit_cost(plant, p) -> float:
 
 
 def allocate_demand(industry) -> None:
-    """Step 2, demand (v4-final-model.md, "Schedule", step 2).
+    """Step 2, demand (v5-model.md, section 2, "Steps 2 and 3, demand and production").
 
     Market shares follow the replicator on E = 1 / p. A firm offers its plants whose
     operating cost is at most its price and sells up to u_max times their normal capacity;
@@ -254,7 +210,7 @@ def offered_plants(firm) -> list:
 
 
 def produce_and_account(industry) -> None:
-    """Step 3, production and accounts (v4-final-model.md, "Schedule", step 3).
+    """Step 3, production and accounts (v5-model.md, section 2, rules D2, S5 and S6).
 
     The plants a firm offered at step 2 run cheapest first, then youngest, to normal
     capacity, then to u_max times it in the same order. Every plant in operation ages and
@@ -322,7 +278,6 @@ def settle_accounts(industry, firm) -> None:
     pay(firm, industry.roe, paid)
     count(industry, firm, "dividends", paid)
     firm.funds += firm.profit - paid
-    firm.result += firm.profit
 
     # Utilisation is sales over normal capacity, so it passes 1 with overtime. A firm
     # without a plant in operation keeps its last utilisation.
@@ -355,11 +310,13 @@ def set_new_plant_rate(industry) -> None:
 
 
 def scrap_plants(industry) -> None:
-    """Step 4, scrapping (v4-final-model.md, "Schedule", step 4).
+    """Step 4, plants that leave (v5-model.md, section 2, "Step 4, plants that leave, and the
+    reserve").
 
-    A plant leaves at age T, after scrap_periods consecutive periods with its owner's price
-    below its cost, or after as many consecutive periods without output. Its reserve joins
-    the funds or is paid out, by the option `reserve` (markets.plant_market.remove_plant).
+    A plant leaves at age T (R1), after scrap_periods consecutive periods with its owner's
+    price below its operating cost (R2, if its switch is on), or after as many consecutive
+    periods without output (R3, if its switch is on). Its reserve follows R4 and its book
+    value is written off (markets.plant_market.remove_plant).
 
     Reads age, output, the owner's price and r_new. Writes below_cost and idle; plants;
     funds or cash; write_offs.
@@ -370,28 +327,28 @@ def scrap_plants(industry) -> None:
     # holds. The list is copied because a plant that leaves is taken out of firm.plants.
     for firm in industry.firms:
         for plant in list(firm.plants):
-            technique = plant.technique
-            cost = scrap_cost(technique.ucs, technique.kappa, p.delta, p.scrap_cost)
-            plant.below_cost = periods_below_cost(plant.below_cost, firm.price, cost)
+            plant.below_cost = periods_below_cost(plant.below_cost, firm.price,
+                                                  plant.technique.ucs)
             plant.idle = periods_idle(plant.idle, plant.output)
             reason = retirement_reason(plant.age, p.plant_life, plant.below_cost, plant.idle,
-                                       p.scrap_periods)
+                                       p.scrap_periods, p.scrap_below_cost, p.scrap_idle)
             if reason is not None:
                 remove_plant(industry, firm, plant, reason)
 
 
 def invest(industry) -> None:
-    """Step 5, technical change and investment (v4-final-model.md, "Schedule", step 5).
+    """Step 5, technical change and investment (v5-model.md, section 2, "Step 5, technical
+    change and investment").
 
     Every firm takes four uniforms and one normal from its own stream, used or not. It
-    computes its hurdle at its evaluation price and picks its best technique on the public
-    menu and its own designs. With a plant in operation it may draw a design, kept if its own
-    rule prefers it. It then orders plants: those its funds, still in cash, pay for, or those
-    missing for the demand addressed to it, as far as its cash pays.
+    computes its hurdle at its evaluation price (T4) and picks its best technique on the
+    public menu and its own designs (T3). With a plant in operation it may draw a design (T1),
+    kept if its own rule prefers it (T2). It then orders the plants its funds, still in cash,
+    pay for (T5).
 
-    Reads the firm's stream; the public menu and firm.known; price and reg_price; funds, cash,
-    notional, capacity and the plants on order. Writes hurdle and known; pending_plants, cash
-    and funds through markets.plant_market.buy_plant.
+    Reads the firm's stream; the public menu and firm.known; price and reg_price; funds and
+    cash. Writes hurdle and known; pending_plants, cash and funds through
+    markets.plant_market.buy_plant.
     """
     p = industry.params
 
@@ -409,7 +366,7 @@ def invest(industry) -> None:
 
         # With a plant in operation it draws a design from that technique with probability pi.
         if firm.active and p.tech_change != "none" and u[0] < p.draw_prob:
-            ucs, kappa = draw_design(best, eval_price, u, z, p)
+            ucs, kappa = draw_design(best, u, z, p)
             count(industry, firm, "drawn", 1)
             # It keeps the design if its own rule prefers it; a design that ties is not kept.
             design_cost = technique_cost(ucs, kappa, firm.hurdle, p.delta)
@@ -421,7 +378,7 @@ def invest(industry) -> None:
                 count(industry, firm, "kept", 1)
 
         # It orders plants of its best technique: paid now, delivered next period.
-        plants = plants_ordered(firm, best, p)
+        plants = plants_affordable(min(firm.funds, firm.cash), best.kappa * p.plant_size)
         for _ in range(plants):
             buy_plant(industry, firm, best, "ordered")
         # An order is dearer when the unit-cost rule would have chosen another technique.
@@ -429,41 +386,20 @@ def invest(industry) -> None:
             count(industry, firm, "orders_dearer", plants)
 
 
-def draw_design(best, eval_price: float, u, z: float, p) -> tuple[float, float]:
-    """A design drawn from a firm's best technique, as (ucs, kappa), under the rule that
-    `tech_change` names."""
+def draw_design(best, u, z: float, p) -> tuple[float, float]:
+    """A Marx-biased design drawn from a firm's best technique, as (ucs, kappa)."""
     # The size of the step is in (0, 1], so a design is never the technique itself.
     u_step = 1.0 - u[1]
-    if p.tech_change == "marx":
-        return draw_marx(best.ucs, best.kappa, u_step, z, p.design_step, p.bias, p.bias_spread)
-    if p.tech_change == "neutral":
-        return draw_neutral(best.ucs, best.kappa, u_step, u[2], p.design_step)
-    return draw_categories(best.ucs, best.kappa, p.delta, eval_price, u[2], u_step, u[3],
-                           p.design_step, p.conflict_share)
-
-
-def plants_ordered(firm, technique, p) -> int:
-    """The plants of a technique a firm orders this period, under the rule that `investment`
-    names."""
-    cost = technique.kappa * p.plant_size
-    if p.investment == "retained":
-        # Retained earnings: the whole plants its funds pay for, as far as they are in cash.
-        return plants_affordable(min(firm.funds, firm.cash), cost)
-    # Accelerator: the plants missing for the demand addressed to it, plants on order
-    # counted, as far as its cash pays.
-    on_order = fsum(plant.capacity for plant in firm.pending_plants)
-    wanted = plants_wanted(firm.notional, firm.capacity, on_order, p.plant_size)
-    return min(wanted, plants_affordable(firm.cash, cost))
+    return draw_marx(best.ucs, best.kappa, u_step, z, p.design_step, p.bias, p.bias_spread)
 
 
 def enter_and_exit(industry) -> None:
-    """Step 6, entry and exit (v4-final-model.md, "Schedule", step 6).
+    """Step 6, entry and exit (v5-model.md, section 2, "Step 6, entry and exit").
 
     The industry takes three uniforms from its own stream, used or not. Exits first: a firm
-    leaves with a share below exit_share or without capacity, in operation or on order, or,
-    under the option `bankruptcy`, bankrupt, while min_firms remain. Then at most one
-    entrant, with a probability that rises with r_new above rbar; its label by
-    `entry_label`, its price by `entry_price`.
+    leaves with a share below exit_share or without capacity, in operation or on order, while
+    min_firms remain (X1). Then at most one entrant, with a probability that rises with r_new
+    above rbar (X2); its price by `entry_price` (X3), its label by `entry_label` (X4).
 
     Reads the industry's stream; shares and capacities; r_new; the lowest price of a firm
     with a plant in operation; the public menu. Writes firms; shares; the entrant, its price
@@ -478,12 +414,7 @@ def enter_and_exit(industry) -> None:
     # Exits first. Capacity counts the plants in operation and on order.
     capacities = [fsum(plant.capacity for plant in firm.plants + firm.pending_plants)
                   for firm in firms]
-    # Under the option, a firm whose losses since entry exceed its share of its capital.
-    broke = [p.bankruptcy == "on"
-             and bankrupt(firm.result - firm.write_offs, firm.capital_in, p.bankruptcy_loss)
-             for firm in firms]
-    flags = leaving([firm.share for firm in firms], capacities, p.exit_share, p.min_firms,
-                    broke)
+    flags = leaving([firm.share for firm in firms], capacities, p.exit_share, p.min_firms)
     # The firms that leave; the shares of those that stay are scaled up to sum to 1.
     leavers = [firm for firm, leaves in zip(firms, flags) if leaves]
     for firm in leavers:

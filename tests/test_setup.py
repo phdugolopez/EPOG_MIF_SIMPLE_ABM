@@ -1,6 +1,6 @@
-"""The initial industry: the scaled menu, the staggered ages, parameters, entities, the
-population of model.build, the check of the options and the random streams
-(v4-final-model.md, "Initial industry" and "Randomness and neutrality")."""
+"""The initial industry: the menu, the staggered ages, parameters, entities, the population
+of model.build, the check of the options and the random streams (v5-model.md, section 2,
+"Setting and accounts")."""
 import unittest
 from dataclasses import FrozenInstanceError, fields, replace
 
@@ -10,90 +10,38 @@ from equations.common_regulating_price import price_of_production
 from equations.common_technique_choice import choose_technique
 from equations.common_unit_cost import unit_cost
 from equations.setup_initial_plants import initial_ages
-from equations.setup_menu import scaled_menu
 from helpers import cash_total, industry, menu
 from model.entities import Firm, Plant, Technique
-from parameters import LABELS, OPTIONS, SHAIKH_MENU, SHAIKH_RATE, START, Parameters
-
-RATES = (0.16, 0.10, 0.05)
-PRICES = (60.0, 75.0, 80.0, 85.0, 85.3, 90.0, 100.0, 120.0, 135.0, 136.0, 150.0, 300.0)
+from parameters import LABELS, OPTIONS, SHAIKH_MENU, START, Parameters
 
 
-def scaled(rbar: float, life: int = 10, scaling: str = "scaled") -> list[tuple]:
-    return scaled_menu(SHAIKH_MENU, SHAIKH_RATE, rbar, 1.0 / life, scaling)
 
+class TestMenu(unittest.TestCase):
+    def test_the_public_menu_is_shaikh_s_table(self):
+        public = [(technique.name, technique.ucs, technique.kappa)
+                  for technique in industry().public]
+        self.assertEqual(public, list(SHAIKH_MENU))
 
-class TestScaledMenu(unittest.TestCase):
-    def test_at_the_rate_of_the_table_it_is_the_table_at_any_plant_life(self):
-        for life in (10, 7, 19):
-            self.assertEqual(scaled(0.16, life), list(SHAIKH_MENU))
+    def test_unit_costs_and_prices_of_production(self):
+        costs = [round(unit_cost(ucs, kappa, 0.1), 3) for _, ucs, kappa in SHAIKH_MENU]
+        self.assertEqual(costs, [78.0, 76.001, 74.999])
+        prices = [round(price_of_production(ucs, kappa, 0.1, 0.16), 1)
+                  for _, ucs, kappa in SHAIKH_MENU]
+        self.assertEqual(prices, [100.0, 98.8, 100.3])
 
-    def test_the_table_of_the_proposal_at_the_two_other_rates(self):
-        expected = {
-            0.10: [("C", 56.00, 220.00), ("D1", 53.23, 227.70), ("D2", 49.74, 252.62)],
-            0.05: [("C", 34.00, 440.00), ("D1", 30.46, 455.39), ("D2", 24.47, 505.25)],
-        }
-        for rbar, table in expected.items():
-            rounded = [(name, round(ucs, 2), round(kappa, 2)) for name, ucs, kappa in scaled(rbar)]
-            self.assertEqual(rounded, table)
+    def test_at_100_the_techniques_earn_the_table_s_multiples_of_the_general_rate(self):
+        rates = [profit_rate_at_price(100.0, ucs, kappa, 0.1) for _, ucs, kappa in SHAIKH_MENU]
+        self.assertEqual([round(rate / 0.16, 3) for rate in rates], [1.0, 1.054, 0.99])
 
-    def test_a_plant_costs_the_table_s_price_times_the_ratio_of_the_rates(self):
-        for rbar, cost in ((0.16, 2750.0), (0.10, 4400.0), (0.05, 8800.0)):
-            _, _, kappa = scaled(rbar)[0]
-            self.assertAlmostEqual(kappa * Parameters().plant_size, cost, places=9)
-
-    def test_unit_costs_and_prices_of_production_are_those_of_the_table_at_every_rate(self):
-        for life in (10, 7):
-            delta = 1.0 / life
-            for rbar in (0.10, 0.05, 0.25):
-                for (_, ucs, kappa), (_, ucs_s, kappa_s) in zip(scaled(rbar, life), SHAIKH_MENU):
-                    self.assertAlmostEqual(unit_cost(ucs, kappa, delta),
-                                           unit_cost(ucs_s, kappa_s, delta), places=9)
-                    self.assertAlmostEqual(price_of_production(ucs, kappa, delta, rbar),
-                                           price_of_production(ucs_s, kappa_s, delta, 0.16),
-                                           places=9)
-
-    def test_at_100_the_techniques_earn_the_same_multiples_of_the_general_rate(self):
-        for rbar in RATES:
-            rates = [profit_rate_at_price(100.0, ucs, kappa, 0.1) for _, ucs, kappa in scaled(rbar)]
-            multiples = [round(rate / rbar, 3) for rate in rates]
-            self.assertEqual(multiples, [1.0, 1.054, 0.990])
-
-    def test_at_a_given_price_each_rule_chooses_the_same_technique_at_every_rate(self):
-        names = {}
-        for rbar in RATES:
-            techniques = [Technique(*row) for row in scaled(rbar)]
-            for rule in ("unit_cost", "profit_rate"):
-                for price in PRICES:
-                    h = hurdle(rule, price, techniques, 0.1)
-                    names[rbar, rule, price] = choose_technique(techniques, h, 0.1).name
-        for rule in ("unit_cost", "profit_rate"):
-            for price in PRICES:
-                chosen = {names[rbar, rule, price] for rbar in RATES}
-                self.assertEqual(len(chosen), 1, (rule, price, chosen))
-        self.assertEqual({names[0.05, "unit_cost", price] for price in PRICES}, {"D2"})
-        self.assertEqual(names[0.05, "profit_rate", 85.0], "D2")
-        self.assertEqual(names[0.05, "profit_rate", 85.3], "D1")
-        self.assertEqual(names[0.05, "profit_rate", 136.0], "C")
-
-    def test_the_hurdle_at_a_given_price_is_proportional_to_the_general_rate(self):
-        base = hurdle("profit_rate", 100.0, menu(), 0.1)
-        for rbar in (0.10, 0.05):
-            techniques = [Technique(*row) for row in scaled(rbar)]
-            h = hurdle("profit_rate", 100.0, techniques, 0.1)
-            self.assertAlmostEqual(h / rbar, base / 0.16, places=9)
-
-    def test_a_menu_with_an_operating_cost_that_is_not_positive_is_refused(self):
-        """The limit is 0.034 at T = 10 and 0.044 at T = 7."""
-        for rbar, life in ((0.03, 10), (0.04, 7), (0.033, 10)):
-            with self.assertRaises(ValueError):
-                scaled(rbar, life)
-        for rbar, life in ((0.04, 10), (0.035, 10), (0.05, 7)):
-            self.assertTrue(all(ucs > 0.0 for _, ucs, _ in scaled(rbar, life)))
-
-    def test_the_fixed_menu_is_the_table_at_any_rate(self):
-        for rbar in (0.16, 0.10, 0.05, 0.03):
-            self.assertEqual(scaled(rbar, scaling="fixed"), list(SHAIKH_MENU))
+    def test_the_rules_part_above_a_price_of_85_1(self):
+        """The unit-cost rule picks D2 at every price; the profit-rate rule picks D1 above
+        a price of about 85.1 (and C far above 100, from about 135)."""
+        techniques = [Technique(*row) for row in SHAIKH_MENU]
+        for price in (60.0, 75.0, 80.0, 85.0, 85.3, 90.0, 100.0, 120.0):
+            h = hurdle("profit_rate", price, techniques, 0.1)
+            chosen = choose_technique(techniques, h, 0.1).name
+            self.assertEqual(choose_technique(techniques, 0.0, 0.1).name, "D2")
+            self.assertEqual(chosen, "D1" if price > 85.2 else "D2", price)
 
 
 class TestInitialAges(unittest.TestCase):
@@ -123,13 +71,18 @@ class TestParameters(unittest.TestCase):
         with self.assertRaises(FrozenInstanceError):
             Parameters().rbar = 0.05
 
-    def test_the_defaults_of_version_4(self):
+    def test_the_defaults(self):
         p = Parameters()
         self.assertEqual((p.rbar, p.shortage_step, p.u_max), (0.16, 0.25, 1.2))
-        self.assertEqual((p.pricing, p.entry_price, p.reserve), ("cost_edge", "undercut",
-                                                                 "conditional"))
+        self.assertEqual((p.entry_price, p.reserve), ("undercut", "conditional"))
+
+    def test_the_removed_parameters_are_gone(self):
+        """v5-model.md, section 2, "Removed"."""
         names = {field.name for field in fields(Parameters)}
-        self.assertFalse({"u_target", "menu"} & names)
+        removed = {"pricing", "price_floor", "monopoly_cap", "shortage_rise", "scrap_cost",
+                   "investment", "conflict_share", "menu_scaling", "growth", "bankruptcy",
+                   "bankruptcy_loss", "u_target"}
+        self.assertFalse(removed & names)
 
     def test_every_option_is_a_parameter_and_its_default_is_one_of_its_levels(self):
         p = Parameters()
@@ -244,57 +197,13 @@ class TestInitialIndustry(unittest.TestCase):
             self.assertAlmostEqual(firm.cash, expected, places=6)
 
 
-class TestInitialIndustryAtAnotherRate(unittest.TestCase):
-    """The scaled menu acts in model.build: the cost of the initial plants and the initial
-    cash follow rbar, and nothing else moves."""
-
-    def test_plants_cost_and_cash_are_3_2_times_those_of_the_default_at_5_percent(self):
-        base, low = industry(), industry(rbar=0.05)
-        for firm, other in zip(base.firms, low.firms):
-            self.assertAlmostEqual(other.cash, 3.2 * firm.cash, places=6)
-            for plant, scaled_plant in zip(firm.plants, other.plants):
-                self.assertAlmostEqual(scaled_plant.cost, 3.2 * plant.cost, places=9)
-                self.assertEqual(scaled_plant.age, plant.age)
-        self.assertAlmostEqual(low.public[0].kappa * 20.0, 8800.0, places=9)
-        self.assertAlmostEqual(cash_total(low), 0.0, places=6)
-
-    def test_population_demand_and_shares_do_not_move_with_the_rate(self):
-        base = industry()
-        for rbar in (0.10, 0.05):
-            other = industry(rbar=rbar)
-            self.assertEqual(other.demand_0, base.demand_0)
-            self.assertEqual([len(firm.plants) for firm in other.firms], [6, 6, 6, 6, 7, 7])
-            self.assertEqual([firm.share for firm in other.firms],
-                             [firm.share for firm in base.firms])
-            self.assertEqual([firm.price for firm in other.firms], [100.0] * 6)
-
-    def test_the_menu_of_the_industry_is_the_scaled_menu(self):
-        for rbar in RATES:
-            public = [(technique.name, technique.ucs, technique.kappa)
-                      for technique in industry(rbar=rbar).public]
-            self.assertEqual(public, scaled(rbar))
-        short = industry(rbar=0.10, plant_life=7)
-        self.assertEqual([(technique.name, technique.ucs, technique.kappa)
-                          for technique in short.public], scaled(0.10, life=7))
-
-    def test_the_fixed_menu_keeps_the_table_and_its_plant_costs_at_any_rate(self):
-        fixed = industry(rbar=0.05, menu_scaling="fixed")
-        self.assertEqual([technique.kappa for technique in fixed.public], [137.5, 142.31, 157.89])
-        self.assertEqual([round(firm.cash, 2) for firm in fixed.firms],
-                         [6325.0, 6325.0, 6546.26, 6546.26, 8526.06, 8526.06])
-
-    def test_a_rate_that_gives_an_operating_cost_that_is_not_positive_is_refused(self):
-        for overrides in ({"rbar": 0.03}, {"rbar": 0.04, "plant_life": 7}):
-            with self.assertRaises(ValueError):
-                industry(**overrides)
-        self.assertEqual(len(industry(rbar=0.03, menu_scaling="fixed").firms), 6)
-
-
 class TestOptions(unittest.TestCase):
     def test_every_level_of_every_option_builds(self):
         for name, levels in OPTIONS.items():
             for level in levels:
-                self.assertEqual(len(industry(**{name: level}).firms), 6, (name, level))
+                built = industry(**{name: level})
+                self.assertEqual(len(built.firms), 6 * built.params.firms_per_pair,
+                                 (name, level))
 
     def test_a_misspelt_level_is_refused(self):
         for name in OPTIONS:
@@ -302,7 +211,7 @@ class TestOptions(unittest.TestCase):
                 industry(**{name: "cost-edge"})
 
     def test_the_names_of_version_3_and_of_the_notebook_are_refused(self):
-        for overrides in ({"pricing": "leader_follow"}, {"pricing": "cost edge"},
+        for overrides in ({"reserve": "always"}, {"tech_change": "neutral"},
                           {"reserve": "released"}, {"entry_label": "even odds"},
                           {"rule_okishio": "okishio"}, {"tech_change": None}):
             with self.assertRaises(ValueError, msg=overrides):
@@ -310,10 +219,10 @@ class TestOptions(unittest.TestCase):
 
     def test_the_message_names_the_option_and_its_levels(self):
         with self.assertRaises(ValueError) as refused:
-            industry(pricing="universl")
+            industry(tech_change="nnoe")
         message = str(refused.exception)
-        self.assertIn("pricing", message)
-        self.assertIn("universal", message)
+        self.assertIn("tech_change", message)
+        self.assertIn("marx", message)
 
 
 class TestStreams(unittest.TestCase):
@@ -339,7 +248,7 @@ class TestStreams(unittest.TestCase):
 
     def test_the_streams_do_not_depend_on_the_parameters(self):
         """Populations and cells are compared on the same numbers."""
-        base, other = industry(seed=4), industry(seed=4, rbar=0.05, pricing="universal")
+        base, other = industry(seed=4), industry(seed=4, tech_change="none", lam=1.0)
         self.assertEqual([self.draws(firm) for firm in base.firms],
                          [self.draws(firm) for firm in other.firms])
         self.assertEqual(list(base.rng.random(3)), list(other.rng.random(3)))

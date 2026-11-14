@@ -3,8 +3,9 @@
     R   = the technique in operation with the lowest unit cost
     p_R = uc_R + rbar kappa_R
 
-Source: v4-final-model.md, "Setting" and "The one rule that differs". A tie between two
-techniques goes to the lower kappa.
+Source: v5-model.md, section 2, "Step 5, technical change and investment", rule T4;
+v4-final-model.md, "Setting" and "The one rule that differs". A tie between two techniques goes
+to the lower kappa.
 """
 from equations.common_unit_cost import unit_cost
 

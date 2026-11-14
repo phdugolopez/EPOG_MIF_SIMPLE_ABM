@@ -1,4 +1,4 @@
-"""The price of a firm under one of the three cutting rules.
+"""The price of a firm under cost-edge cutting.
 
     after a shortage:   the next higher rival price, or previous x (1 + step x excess)
                         with no rival above; never below the floor
@@ -6,11 +6,11 @@
     otherwise:          target = (1 - c) P if the firm is entitled to cut, P if not
                         price  = max(min(previous, target), floor)
 
-Source: v4-final-model.md, "Schedule", step 1; v4-choices.md, decision 15 and the row Q2 kept
-from v3. P is the lowest price of the firm's rivals and excess the excess-demand share of
-last period. The three rules (cost edge, normal price, systematic) differ only in who is
-entitled, which equations/pricing_entitlement.py says. A price rises only after a shortage
-or to reach the floor.
+Source: v5-model.md, section 2, "Step 1, pricing", rules P1 and P2; v4-final-model.md,
+"Schedule", step 1; v4-choices.md, decision 15 and the row Q2 kept from v3. P is the lowest
+price of the firm's rivals and excess the excess-demand share of last period. Who is entitled
+to cut is said by equations/pricing_entitlement.py. A price rises only after a shortage or to
+reach the floor.
 """
 from math import isclose
 

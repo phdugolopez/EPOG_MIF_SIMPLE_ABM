@@ -3,9 +3,10 @@
     plants run lowest operating cost first, then youngest, each to its normal capacity;
     what is left runs in the same order, each plant to u_max times its normal capacity
 
-Source: v4-final-model.md, "Schedule", step 3, and "Overtime, in one place". The plants
-given are those the firm offered at step 2: a plant that was not offered does not run
-(v4-choices.md, decision 18). Overtime has the same operating cost. u_max = 1 gives none.
+Source: v5-model.md, section 2, "Steps 2 and 3, demand and production", rule D2;
+v4-final-model.md, "Schedule", step 3, and "Overtime, in one place". The plants given are those
+the firm offered at step 2: a plant that was not offered does not run (v4-choices.md, decision
+18). Overtime has the same operating cost. u_max = 1 gives none.
 """
 
 

@@ -2,8 +2,9 @@
 
     f_i = f_i,-1 [1 + chi (E_i - Ebar) / Ebar],   Ebar = sum over j of f_j,-1 E_j
 
-Source: v4-final-model.md, "Schedule", step 2, and the first formula below the schedule. A
-share that would fall below zero is set to zero and the others are renormalised.
+Source: v5-model.md, section 2, "Steps 2 and 3, demand and production", rule D1;
+v4-final-model.md, "Schedule", step 2, and the first formula below the schedule. A share that
+would fall below zero is set to zero and the others are renormalised.
 """
 from math import fsum
 

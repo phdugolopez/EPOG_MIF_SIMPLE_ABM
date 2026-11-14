@@ -85,5 +85,7 @@ The harness starts its workers by `spawn`: call it from a module or a script fil
 
 ## Where the build stands
 
-Stage 0 is done: the plan, the register and this file. The stages are in section 13 of
-`docs/design/v5-plan.md`.
+Stages 0 to 2 are done: the plan and the register; the period tables of v4 for seeds 0 to 4
+stored as the reference (`tests/fixtures/`); the deletion of what the specification removes.
+With one firm per pair and a payout of 0.5 the model gives every column of the reference,
+exactly. The stages are in section 13 of `docs/design/v5-plan.md`.

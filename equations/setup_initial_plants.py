@@ -3,8 +3,8 @@
     n = normal output / S, rounded half up, at least 1
     age of plant k = floor(k T / n),  k = 0 ... n - 1
 
-Source: v4-final-model.md, "Initial industry". The ages spread the first retirements over
-the first T periods.
+Source: v5-model.md, section 2, "Setting and accounts", rule S4; v4-final-model.md, "Initial
+industry". The ages spread the first retirements over the first T periods.
 """
 from math import floor
 

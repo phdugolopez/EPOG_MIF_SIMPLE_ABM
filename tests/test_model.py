@@ -15,14 +15,14 @@ POPULATIONS = ({}, {"rule_okishio": "unit_cost"}, {"rule_shaikh": "profit_rate"}
 # Every option that takes a name at every level, then the options that take a number.
 LEVELS = [{name: level} for name, levels in OPTIONS.items() for level in levels]
 NUMBERS = [{"u_max": 1.0}, {"u_max": 1.4}, {"public_lag": None}, {"lam": 0.5}, {"lam": 1.0},
-           {"growth": 0.01}, {"firms_per_pair": 2}, {"firms_per_pair": 5}, {"rbar": 0.10},
-           {"rbar": 0.05}, {"rbar": 0.05, "menu_scaling": "fixed"}, {"shortage_step": 0.5},
-           {"bias": 0.0}, {"bias": 3.0}, {"plant_life": 7}, {"plant_life": 19},
-           {"plant_size": 10.0}, {"plant_size": 40.0}, {"mutation": 0.0}, {"chi": 4.0}]
+           {"firms_per_pair": 1}, {"firms_per_pair": 2}, {"firms_per_pair": 10},
+           {"shortage_step": 0.5}, {"bias": 0.0}, {"bias": 3.0}, {"plant_life": 7},
+           {"plant_life": 19}, {"plant_size": 10.0}, {"plant_size": 40.0}, {"mutation": 0.0},
+           {"chi": 0.25}, {"chi": 0.5}, {"payout": 0.25}, {"payout": 0.75}]
 CELLS = ({}, {"rule_okishio": "unit_cost"}, {"rule_shaikh": "profit_rate"},
-         {"pricing": "systematic", "investment": "accelerator", "growth": 0.01},
-         {"pricing": "universal"}, {"pricing": "normal_price", "tech_change": "categories"},
-         {"tech_change": "neutral"}, {"tech_change": "none"}, {"rbar": 0.05})
+         {"entry_label": "even"}, {"entry_price": "lowest"}, {"lam": 1.0},
+         {"scrap_below_cost": False, "scrap_idle": False}, {"tech_change": "none"},
+         {"public_lag": None})
 
 
 class TestSteps(unittest.TestCase):
@@ -36,7 +36,7 @@ class TestSteps(unittest.TestCase):
         ind = industry()
         for step in STEPS + (close_period,):
             self.assertIsNone(step(ind), step.__name__)
-            self.assertIn("v4-final-model.md" if step in STEPS else "period", step.__doc__)
+            self.assertIn("v5-model.md" if step in STEPS else "period", step.__doc__)
 
     def test_running_the_steps_by_hand_gives_the_table_of_a_run(self):
         """What the run viewer does: STEPS in order, then close_period."""
@@ -119,12 +119,13 @@ class TestLoop(unittest.TestCase):
                        *KEYS,
                        "capacity_next", "share_end", "cash", "funds", "write_offs", "hurdle"):
             self.assertIn(column, row)
-        self.assertEqual((row["rule"], row["firms"], row["capacity"]), ("unit_cost", 3, 380.0))
+        firms = 3 * Parameters().firms_per_pair
+        self.assertEqual((row["rule"], row["firms"], row["capacity"]),
+                         ("unit_cost", firms, 380.0 * Parameters().firms_per_pair))
 
     def test_money_is_conserved(self):
-        """In the three populations, and at the three general rates of E0r."""
-        cells = POPULATIONS + ({"rbar": 0.10}, {"rbar": 0.05})
-        for overrides in cells:
+        """In the three populations."""
+        for overrides in POPULATIONS:
             ind = industry(**overrides)
             for _ in range(50):
                 period(ind)
@@ -164,11 +165,12 @@ class TestLoop(unittest.TestCase):
         period(ind)
         self.assertIsNone(check(ind))
 
-    def test_demand_grows_at_the_rate_g(self):
-        ind = industry(growth=0.01)
+    def test_demand_is_constant(self):
+        """v5-model.md, rule S3: demand growth is removed."""
+        ind = industry()
         for _ in range(10):
             period(ind)
-        self.assertAlmostEqual(ind.demand, ind.demand_0 * 1.01 ** 9, places=9)
+            self.assertEqual(ind.demand, ind.demand_0)
 
     def test_regulating_price_and_r_new_are_set_in_the_period(self):
         ind = industry()
@@ -177,13 +179,6 @@ class TestLoop(unittest.TestCase):
         self.assertEqual(ind.reg.name, "D2")
         self.assertAlmostEqual(ind.reg_price, 100.2614, places=9)
         self.assertIsNotNone(ind.r_new)
-
-    def test_the_regulating_price_is_the_same_at_every_rate_on_the_scaled_menu(self):
-        for rbar in (0.10, 0.05):
-            ind = industry(rbar=rbar)
-            period(ind)
-            self.assertEqual(ind.reg.name, "D2")
-            self.assertAlmostEqual(ind.reg_price, 100.2614, places=9)
 
     def test_the_order_of_the_firms_does_not_matter(self):
         straight, reverse = industry(), industry()

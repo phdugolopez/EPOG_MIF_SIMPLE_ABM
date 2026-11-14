@@ -1,4 +1,4 @@
-"""Payments: the only place cash moves (v4-final-model.md, "Randomness and neutrality").
+"""Payments: the only place cash moves (v5-model.md, section 2, rule S7).
 
 Every account, the rest of the economy included, has a `cash` field. A payment takes from one
 and gives to another, so all cash sums to zero in every period.

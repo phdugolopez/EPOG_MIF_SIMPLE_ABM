@@ -1,9 +1,10 @@
 """The label of an entrant: that of an incumbent drawn by weight, flipped with probability mu.
 
-Source: v4-final-model.md, "Schedule", step 6, and the option `entry_label`; v4-choices.md,
-decision 11. The weights are the market shares (default) or one vote a firm. The incumbents
-are read in the order given, which the market fixes by serial number, so the draw does not
-depend on a firm's place in the industry's list.
+Source: v5-model.md, section 2, "Step 6, entry and exit", rule X4; v4-final-model.md,
+"Schedule", step 6, and the option `entry_label`; v4-choices.md, decision 11. The weights are
+the market shares (default) or one vote a firm. The incumbents are read in the order given,
+which the market fixes by serial number, so the draw does not depend on a firm's place in the
+industry's list.
 """
 from itertools import accumulate
 

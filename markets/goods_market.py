@@ -1,5 +1,5 @@
 """The goods market: sales, one re-allocation of unserved demand, and the demand lost
-(v4-final-model.md, "Schedule", step 2).
+(v5-model.md, section 2, "Steps 2 and 3, demand and production").
 """
 from math import fsum
 

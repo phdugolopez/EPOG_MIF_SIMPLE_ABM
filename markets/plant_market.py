@@ -1,7 +1,8 @@
-"""The plant market: a plant is bought, and a plant leaves with its depreciation reserve
-(v4-final-model.md, "Schedule", steps 4 to 6).
+"""The plant market: a plant is bought, a plant leaves with its depreciation reserve, and
+capital leaves the industry (v5-model.md, section 2, "Step 4, plants that leave, and the
+reserve", and "Step 5, technical change and investment").
 """
-from equations.scrapping_reserve import reserve_released
+from equations.common_capital_stays import capital_stays
 from markets.payments import pay
 from model.entities import Plant
 from model.outputs import count
@@ -27,25 +28,31 @@ def buy_plant(industry, firm, technique, cause: str) -> None:
     count(industry, firm, "orders", 1)
 
 
+def withdraw(industry, firm, amount: float) -> float:
+    """The firm pays an amount of its capital to the rest of the economy, as far as its cash
+    allows, and returns what it paid."""
+    paid = min(amount, max(firm.cash, 0.0))
+    pay(firm, industry.roe, paid)
+    count(industry, firm, "withdrawn", paid)
+    return paid
+
+
 def remove_plant(industry, firm, plant, reason: str) -> None:
     """A plant leaves its firm; reason is "age", "cost" or "idle".
 
-    Its depreciation reserve joins the funds or is paid to the rest of the economy, by the
-    option `reserve`. The book value left is written off.
+    Its depreciation reserve joins the funds if capital stays in the industry, and is
+    otherwise paid to the rest of the economy (R4). The book value left is written off (R5).
     """
     p = industry.params
     firm.plants.remove(plant)
 
     # The reserve is what the plant has depreciated so far.
     reserve = plant.cost - plant.book_value
-    if reserve_released(p.reserve, industry.r_new, p.rbar):
+    if capital_stays(industry.r_new, p.rbar):
         firm.funds += reserve
         count(industry, firm, "cap_released", plant.capacity)
     else:
-        # The firm pays the reserve out as far as its cash allows.
-        paid = min(reserve, max(firm.cash, 0.0))
-        pay(firm, industry.roe, paid)
-        count(industry, firm, "withdrawn", paid)
+        withdraw(industry, firm, reserve)
 
     # What is left of its value is lost.
     firm.write_offs += plant.book_value

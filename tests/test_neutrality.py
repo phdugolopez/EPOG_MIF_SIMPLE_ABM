@@ -1,9 +1,10 @@
 """Neutrality: the label is read only to look up the rule and in inheritance at entry, and a
-firm's place in the list decides nothing (v4-final-model.md, "Randomness and neutrality").
+firm's place in the list decides nothing (v4-final-model.md, "Randomness and neutrality";
+CLAUDE.md, "Neutrality").
 
-The label swap exchanges the two labels and leaves every firm on its rule (register, Q4):
-the trajectories must be identical. Both tests run under every price rule and investment
-rule, in the three populations.
+The label swap exchanges the two labels and leaves every firm on its rule (register of v4,
+Q4): the trajectories must be identical. Both tests run at every level of every option, in
+the three populations.
 """
 import re
 import unittest
@@ -17,12 +18,11 @@ from test_budget import ROOT, model_files
 POPULATIONS = {"mixed": {}, "all_unit_cost": {"rule_okishio": "unit_cost"},
                "all_profit_rate": {"rule_shaikh": "profit_rate"}}
 OTHER = {LABELS[0]: LABELS[1], LABELS[1]: LABELS[0]}
-RULES = [{"pricing": pricing, "investment": investment}
-         for pricing in OPTIONS["pricing"] for investment in OPTIONS["investment"]]
-ONCE_EACH = ({"reserve": "always"}, {"reserve": "never"}, {"price_floor": "operating_cost"},
-             {"entry_label": "even"}, {"entry_price": "lowest"}, {"rbar": 0.05},
-             {"tech_change": "categories", "growth": 0.01}, {"tech_change": "neutral"},
-             {"u_max": 1.0}, {"pricing": "universal", "price_floor": "operating_cost"})
+# Every level of every option that takes a name, the rules of the populations apart.
+RULES = [{name: level} for name, levels in OPTIONS.items() if not name.startswith("rule_")
+         for level in levels]
+ONCE_EACH = ({"u_max": 1.0}, {"public_lag": None}, {"lam": 1.0}, {"firms_per_pair": 1},
+             {"scrap_below_cost": False, "scrap_idle": False})
 
 
 def swapped(params: Parameters) -> Parameters:
@@ -69,7 +69,7 @@ class Neutrality(unittest.TestCase):
 
 
 class TestLabelSwap(Neutrality):
-    def test_under_every_price_rule_and_investment_rule_in_the_three_populations(self):
+    def test_at_every_level_of_every_option_in_the_three_populations(self):
         for rules in RULES:
             for name, population in POPULATIONS.items():
                 with self.subTest(population=name, **rules):
@@ -100,7 +100,7 @@ class TestLabelSwap(Neutrality):
 
 
 class TestOrderOfFirms(Neutrality):
-    def test_under_every_price_rule_and_investment_rule_in_the_three_populations(self):
+    def test_at_every_level_of_every_option_in_the_three_populations(self):
         """So a firm's draws do not depend on its place: the controls are symmetric."""
         for rules in RULES:
             for name, population in POPULATIONS.items():

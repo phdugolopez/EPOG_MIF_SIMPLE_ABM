@@ -1,4 +1,4 @@
-"""The automatic checks of readability, on the model code (v4-plan.md, section 12).
+"""The automatic checks of readability, on the model code (v5-plan.md, section 12).
 
 Each check is a function from a source text to a list of problems, "line n: what". The first
 class runs the checks on the model code; the second shows that each check catches what it is
@@ -15,7 +15,7 @@ from test_budget import ROOT, model_files
 
 LETTERS = ("p", "c", "z", "t", "u", "i", "j", "k", "n")
 MAX_LENGTH = 100
-PROPOSAL = ROOT / "docs" / "design" / "v4-final-model.md"
+PROPOSAL = ROOT / "docs" / "design" / "v5-model.md"
 SCHEDULER = ROOT / "model" / "scheduler.py"
 
 
@@ -113,10 +113,11 @@ def proposal_sections() -> list[str]:
 
 
 def missing_source(source: str, sections: list[str]) -> list[str]:
-    """An equation file whose docstring does not name the proposal and one of its sections."""
+    """An equation file whose docstring does not name the specification and one of its
+    sections."""
     docstring = ast.get_docstring(ast.parse(source)) or ""
-    if "v4-final-model.md" not in docstring:
-        return ["the module docstring does not name v4-final-model.md"]
+    if "v5-model.md" not in docstring:
+        return ["the module docstring does not name v5-model.md"]
     if not any(f'"{section}"' in docstring for section in sections):
         return ["the module docstring names no section of the proposal"]
     return []
@@ -142,7 +143,7 @@ class TestModelCode(unittest.TestCase):
 
     def test_each_equation_file_opens_with_its_source(self):
         sections = proposal_sections()
-        self.assertIn("Schedule", sections)
+        self.assertIn("Step 1, pricing", sections)
         for path in sorted((ROOT / "equations").glob("*.py")):
             if path.name != "__init__.py":
                 self.assertEqual(missing_source(path.read_text(), sections), [], path.name)
@@ -222,10 +223,10 @@ class TestChecks(unittest.TestCase):
 
     def test_an_equation_file_without_its_source_is_caught(self):
         sections = ["Setting", "Schedule"]
-        good = '"""uc = ucs + delta kappa.\n\nSource: v4-final-model.md, "Setting".\n"""\n'
+        good = '"""uc = ucs + delta kappa.\n\nSource: v5-model.md, "Setting".\n"""\n'
         self.assertEqual(missing_source(good, sections), [])
         self.assertEqual(len(missing_source('"""uc = ucs + delta kappa."""\n', sections)), 1)
-        self.assertEqual(len(missing_source('"""Source: v4-final-model.md."""\n', sections)), 1)
+        self.assertEqual(len(missing_source('"""Source: v5-model.md."""\n', sections)), 1)
         self.assertEqual(len(missing_source("unit_cost = 1.0\n", sections)), 1)
 
 

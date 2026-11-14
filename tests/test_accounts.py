@@ -13,7 +13,7 @@ from helpers import add_firm, cash_total, empty_industry, industry, tallied
 from markets.payments import pay
 from model.model import run
 from model.scheduler import period, produce_and_account
-from parameters import OPTIONS, Parameters
+from parameters import Parameters
 
 COST = 137.5 * 20.0     # a plant of C: operating cost 64.25, unit cost 78
 SIZES = [20.0, 20.0, 20.0]
@@ -180,7 +180,7 @@ def dispatch_without_overtime(ucs, ages, capacity, quantity, u_max):
 
 class TestNoOvertime(unittest.TestCase):
     def test_u_max_of_one_gives_the_run_without_overtime_row_for_row(self):
-        for overrides in ({}, {"rule_okishio": "unit_cost"}, {"pricing": "universal"}):
+        for overrides in ({}, {"rule_okishio": "unit_cost"}, {"tech_change": "none"}):
             params = replace(Parameters(), periods=80, u_max=1.0, **overrides)
             rows = run(params, seed=3).rows
             with mock.patch("model.scheduler.dispatch", dispatch_without_overtime):
@@ -198,17 +198,14 @@ class TestNoOvertime(unittest.TestCase):
 
 
 POPULATIONS = ({}, {"rule_okishio": "unit_cost"}, {"rule_shaikh": "profit_rate"})
-CELLS = ([dict(population, pricing=pricing, investment=investment)
-          for population in POPULATIONS
-          for pricing in OPTIONS["pricing"]
-          for investment in OPTIONS["investment"]]
-         + [dict(population, rbar=rbar) for population in POPULATIONS for rbar in (0.10, 0.05)])
+SETTINGS = ({}, {"tech_change": "none"}, {"entry_label": "even"}, {"entry_price": "lowest"},
+            {"scrap_below_cost": False, "scrap_idle": False})
+CELLS = [dict(population, **setting) for population in POPULATIONS for setting in SETTINGS]
 
 
 class TestMoney(unittest.TestCase):
     def test_money_is_conserved_and_no_cash_is_negative(self):
-        """50 periods in the three populations, under the four price rules and both
-        investment rules, and at the two other general rates."""
+        """50 periods in the three populations, under several settings."""
         for overrides in CELLS:
             ind = industry(seed=1, **overrides)
             for _ in range(50):

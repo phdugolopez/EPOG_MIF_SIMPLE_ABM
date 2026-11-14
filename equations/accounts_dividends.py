@@ -1,7 +1,8 @@
 """Dividends of a firm in a period: d x max(0, profit).
 
-Source: v4-final-model.md, "Schedule", step 3. Profit is after depreciation; what is not
-paid out joins the investible funds, and a loss lowers them.
+Source: v5-model.md, section 2, "Setting and accounts", rule S6; v4-final-model.md, "Schedule",
+step 3. Profit is after depreciation; what is not paid out joins the investible funds, and a
+loss lowers them.
 """
 
 

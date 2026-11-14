@@ -1,8 +1,8 @@
 """The plants of an entrant: entry_size x mean capacity / S, rounded half up, at least 1.
 
-Source: v4-final-model.md, "Schedule", step 6; v4-choices.md, the row Q8 kept from v3. The
-mean is over the firms that stay after the exits of the period, on their capacity in
-operation.
+Source: v5-model.md, section 2, "Step 6, entry and exit", rule X3; v4-final-model.md,
+"Schedule", step 6; v4-choices.md, the row Q8 kept from v3. The mean is over the firms that
+stay after the exits of the period, on their capacity in operation.
 """
 from math import floor, fsum
 

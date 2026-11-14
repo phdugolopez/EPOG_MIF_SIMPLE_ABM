@@ -1,5 +1,5 @@
 """Entry and exit: capital joins and leaves the industry through the rest of the economy
-(v4-final-model.md, "Schedule", step 6).
+(v5-model.md, section 2, "Step 6, entry and exit").
 """
 from math import fsum
 
@@ -78,7 +78,6 @@ def create_entrant(industry, u_parent: float, u_flip: float) -> Firm:
     equity = plants * technique.kappa * p.plant_size
     pay(industry.roe, firm, equity)
     firm.funds += equity
-    firm.capital_in = equity
     for _ in range(plants):
         buy_plant(industry, firm, technique, "entry")
     count(industry, firm, "entries", 1)

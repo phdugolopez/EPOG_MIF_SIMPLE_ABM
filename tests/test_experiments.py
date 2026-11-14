@@ -7,10 +7,10 @@ import tempfile
 import unittest
 from dataclasses import replace
 
-from experiments.cells import EXPERIMENTS, PRICE_RULES, cells, runs
+from experiments.cells import EXPERIMENTS, cells, runs
 from experiments.e0_gate import gate, read_cells, report, verdicts
 from experiments.harness import columns, number, run_experiment, summarise
-from experiments.populations import ALL, CONTROLS, POPULATIONS, homogeneous, invasion
+from experiments.populations import ALL, CONTROLS, POPULATIONS, invasion
 from experiments.stats import beyond_drift, disjoint, mean_interval, wilson
 from experiments.summary import (E0_LINES, E0_START, average, crossings, e0_measures, growth,
                                  outcome, ratio, run_row, takeover, total)
@@ -19,7 +19,7 @@ from model.model import run
 from parameters import Parameters
 
 SMALL = {"T": cells({"short": {"periods": 25},
-                     "short_systematic": {"periods": 25, "pricing": "systematic"}}, ALL, 4)}
+                     "short_no_draws": {"periods": 25, "tech_change": "none"}}, ALL, 4)}
 
 
 def read(folder, name="runs.csv", drop=("wall_s",)):
@@ -303,67 +303,40 @@ class TestStats(unittest.TestCase):
 class TestCells(unittest.TestCase):
     def test_the_experiments_have_the_runs_of_section_9_of_the_plan(self):
         counts = {name: runs(experiment) for name, experiment in EXPERIMENTS.items()}
-        self.assertEqual(counts, {"E0": 400, "E0r": 3200, "reruns": 12500, "homogeneous": 3600,
-                                  "E1": 6000, "E2": 14400, "E3": 9000, "E4": 28800,
-                                  "E6": 4000, "reserve": 3200, "robustness": 25200,
-                                  "fixed_menu": 1600})
+        self.assertEqual(counts, {"E0": 200, "E1": 3000, "E2": 1800, "E3": 1800, "E6": 800,
+                                  "robustness": 3750})
 
-    def test_e4_crosses_price_rule_investment_growth_technical_change_and_rate(self):
-        e4 = EXPERIMENTS["E4"]
-        self.assertEqual(len(e4), 3 * 2 * 2 * 2 * 2)
-        self.assertEqual(e4["categories_universal_accelerator_g0.01_rbar0.1"]["overrides"],
-                         {"tech_change": "categories", "pricing": "universal",
-                          "investment": "accelerator", "growth": 0.01, "rbar": 0.10})
-
-    def test_e6_is_one_mutant_among_nine_against_the_residents_control(self):
-        e6 = EXPERIMENTS["E6"]
-        self.assertEqual(list(e6), ["invader_shaikh_cost_edge", "invader_okishio_cost_edge",
-                                    "invader_shaikh_universal", "invader_okishio_universal"])
-        self.assertEqual(e6["invader_shaikh_cost_edge"]["populations"],
-                         ("mixed", "all_profit_rate"))
-        self.assertEqual(e6["invader_okishio_universal"]["populations"],
-                         ("mixed", "all_unit_cost"))
-        for mutant, cell in zip(("shaikh", "okishio") * 2, e6.values()):
-            self.assertEqual(cell["mutant"], mutant)
-            self.assertEqual(cell["overrides"]["mutation"], 0.0)
-
-    def test_the_robustness_checks_have_the_runs_of_the_plan(self):
-        checks = {"no_overtime": 4800, "operating_cost_floor": 3000, "entry_label_even": 3000,
-                  "scrap_cost_unit_cost": 7800, "private_designs": 600,
-                  "firms_per_pair": 6000}
-        for check, expected in checks.items():
-            part = {name: cell for name, cell in EXPERIMENTS["robustness"].items()
-                    if name.replace("no_draws_", "").startswith(check)}
-            self.assertEqual(runs(part), expected, check)
-
-    def test_e0_is_the_two_controls_without_draws_under_the_four_price_rules(self):
+    def test_e0_is_the_two_controls_without_and_with_technical_change(self):
         e0 = EXPERIMENTS["E0"]
-        self.assertEqual(list(e0), ["no_draws_" + rule for rule in PRICE_RULES])
-        for rule, cell in zip(PRICE_RULES, e0.values()):
-            self.assertEqual(cell["overrides"], {"tech_change": "none", "pricing": rule})
+        self.assertEqual(list(e0), ["E0a", "E0b"])
+        self.assertEqual(e0["E0a"]["overrides"], {"tech_change": "none"})
+        self.assertEqual(e0["E0b"]["overrides"], {})
+        for cell in e0.values():
             self.assertEqual((cell["populations"], cell["seeds"]), (CONTROLS, 50))
 
-    def test_a_cell_without_draws_is_read_in_the_two_controls_on_50_seeds(self):
+    def test_e6_is_one_mutant_among_29_against_the_residents_control(self):
+        e6 = EXPERIMENTS["E6"]
+        self.assertEqual(list(e6), ["invader_shaikh", "invader_okishio"])
+        self.assertEqual(e6["invader_shaikh"]["populations"], ("mixed", "all_profit_rate"))
+        self.assertEqual(e6["invader_okishio"]["populations"], ("mixed", "all_unit_cost"))
+        for mutant, cell in zip(("shaikh", "okishio"), e6.values()):
+            self.assertEqual(cell["mutant"], mutant)
+            self.assertEqual(cell["overrides"]["mutation"], 0.0)
+            self.assertEqual(cell["seeds"], 200)
+
+    def test_every_cell_but_e0_and_e6_is_run_in_the_three_populations(self):
         for experiment in EXPERIMENTS.values():
             for name, cell in experiment.items():
-                if name.startswith("no_draws"):
-                    self.assertEqual(cell["overrides"]["tech_change"], "none", name)
-                    self.assertEqual((cell["populations"], cell["seeds"]), (CONTROLS, 50))
-                elif "mutant" not in cell:
+                if not name.startswith("E0") and "mutant" not in cell:
                     self.assertEqual(cell["populations"], ALL, name)
 
     def test_cell_names_say_what_they_change(self):
-        self.assertEqual(list(EXPERIMENTS["E2"])[:6],
-                         ["beta_0_cost_edge", "beta_0.5_cost_edge", "beta_1.5_cost_edge",
-                          "beta_3_cost_edge", "neutral_cost_edge", "none_cost_edge"])
-        self.assertEqual(EXPERIMENTS["E3"]["lam_0.25_systematic"]["overrides"],
-                         {"lam": 0.25, "pricing": "systematic"})
-        self.assertEqual(EXPERIMENTS["E0r"]["no_draws_rbar_0.05"]["overrides"],
-                         {"tech_change": "none", "rbar": 0.05})
-        self.assertEqual(EXPERIMENTS["reruns"]["step_0.5_accelerator"]["overrides"],
-                         {"shortage_step": 0.5, "investment": "accelerator"})
-        self.assertNotIn("normal_price", {cell["overrides"]["pricing"]
-                                          for cell in EXPERIMENTS["E3"].values()})
+        self.assertEqual(list(EXPERIMENTS["E2"]), ["beta_0", "beta_0.5", "beta_3"])
+        self.assertEqual(EXPERIMENTS["E3"]["lam_1_T400"]["overrides"],
+                         {"lam": 1.0, "periods": 400})
+        self.assertEqual(EXPERIMENTS["robustness"]["firms_60"]["overrides"],
+                         {"firms_per_pair": 10})
+        self.assertEqual(EXPERIMENTS["robustness"]["firms_60"]["seeds"], 50)
 
     def test_every_cell_builds_in_each_of_its_populations(self):
         for experiment in EXPERIMENTS.values():
@@ -382,21 +355,15 @@ class TestPopulations(unittest.TestCase):
             self.assertEqual({firm.rule for firm in firms}, {rule})
             self.assertEqual({firm.label for firm in firms}, {"shaikh", "okishio"})
 
-    def test_the_homogeneous_start_is_six_firms_of_six_plants_on_d1(self):
-        ind = industry(**homogeneous())
-        self.assertEqual([firm.label for firm in ind.firms], ["shaikh", "okishio"] * 3)
-        self.assertEqual([len(firm.plants) for firm in ind.firms], [6] * 6)
-        names = {plant.technique.name for firm in ind.firms for plant in firm.plants}
-        self.assertEqual(names, {"D1"})
-        self.assertAlmostEqual(ind.demand_0, 639.2, places=1)
-
-    def test_the_invasion_is_one_firm_of_the_mutant_label_among_nine(self):
+    def test_the_invasion_is_one_firm_of_the_mutant_label_among_29(self):
         for mutant, resident in (("shaikh", "okishio"), ("okishio", "shaikh")):
             ind = industry(**invasion(mutant))
             labels = [firm.label for firm in ind.firms]
-            self.assertEqual(labels, [resident] * 9 + [mutant])
+            self.assertEqual(labels, [resident] * 29 + [mutant])
             self.assertEqual({len(firm.plants) for firm in ind.firms}, {6})
-            self.assertAlmostEqual(ind.demand_0, 1065.3, places=1)
+            names = {plant.technique.name for firm in ind.firms for plant in firm.plants}
+            self.assertEqual(names, {"D1"})
+            self.assertAlmostEqual(ind.demand_0, 340 / 383 * 3600, places=9)
             self.assertEqual(ind.params.mutation, 0.0)
 
 
@@ -521,7 +488,7 @@ class TestHarness(unittest.TestCase):
     def test_a_run_that_fails_is_reported_and_the_experiment_goes_on(self):
         folder = self.base / "failing"
         bad = {"T": cells({"bad": {"periods": 5, "no_such_parameter": 1},
-                           "misspelt": {"periods": 5, "pricing": "cost-edge"},
+                           "misspelt": {"periods": 5, "tech_change": "neutral"},
                            "good": {"periods": 5}}, ("mixed",), 2)}
         run_experiment("T", folder=folder, experiments=bad, quiet=True)
         rows = read(folder)

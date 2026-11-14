@@ -1,19 +1,10 @@
-"""The cost a price must cover, and the periods a plant has spent below it.
+"""The periods a plant has spent with its owner's price below its operating cost.
 
-    cost = ucs                    under scrap_cost = "operating_cost" (default)
-    cost = ucs + delta kappa      under scrap_cost = "unit_cost"
-    periods = previous + 1  if the owner's price is below the cost, else 0
+    periods = previous + 1  if price < ucs, else 0
 
-Source: v4-final-model.md, "Schedule", step 4. The periods are consecutive: one period at or
-above the cost starts the count again.
+Source: v5-model.md, section 2, "Step 4, plants that leave, and the reserve", rule R2. The
+periods are consecutive: one period at or above the cost starts the count again.
 """
-
-
-def scrap_cost(ucs: float, kappa: float, delta: float, rule: str) -> float:
-    """The cost of a plant that its owner's price must cover."""
-    if rule == "unit_cost":
-        return ucs + delta * kappa
-    return ucs
 
 
 def periods_below_cost(previous: int, price: float, cost: float) -> int:

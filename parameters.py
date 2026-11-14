@@ -1,4 +1,4 @@
-"""Parameters of version 4 (v4-final-model.md, parameter table and table of options).
+"""Parameters of version 5 (v5-model.md, section 3, and the options it leaves in the code).
 
 Experiments change fields with dataclasses.replace. No other file holds a constant.
 """
@@ -10,7 +10,6 @@ MONEY_EPS = 1e-6                            # tolerance on a sum of money or of 
 
 # Shaikh 2016, Tables 7.10-7.11: name, operating cost, capital per unit of normal output.
 SHAIKH_MENU = (("C", 64.25, 137.50), ("D1", 61.77, 142.31), ("D2", 59.21, 157.89))
-SHAIKH_RATE = 0.16                          # the general rate of that table
 
 # One firm for each pair (technique, label): technique, label, normal output.
 START = tuple((name, label, output)
@@ -21,16 +20,12 @@ START = tuple((name, label, output)
 OPTIONS = {
     "rule_shaikh": ("unit_cost", "profit_rate"),
     "rule_okishio": ("unit_cost", "profit_rate"),
-    "menu_scaling": ("scaled", "fixed"),
-    "pricing": ("cost_edge", "normal_price", "systematic", "universal"),
-    "price_floor": ("unit_cost", "operating_cost", "mean_unit_cost"),
-    "scrap_cost": ("operating_cost", "unit_cost"),
-    "reserve": ("conditional", "always", "never"),
-    "tech_change": ("marx", "neutral", "categories", "none"),
-    "investment": ("retained", "accelerator"),
+    "reserve": ("conditional",),
+    "tech_change": ("marx", "none"),
     "entry_price": ("undercut", "lowest"),
     "entry_label": ("share", "even"),
-    "bankruptcy": ("off", "on"),
+    "scrap_below_cost": (True, False),
+    "scrap_idle": (True, False),
 }
 
 
@@ -42,46 +37,39 @@ class Parameters:
     rule_shaikh: str = "unit_cost"          # unit_cost | profit_rate
     rule_okishio: str = "profit_rate"       # unit_cost | profit_rate
     start: tuple = START
-    firms_per_pair: int = 1                 # robustness: 2 and 5
+    firms_per_pair: int = 1                 # robustness: 1 and 10
     plant_size: float = 20.0                # S; Morris 10-40
     initial_price: float = 100.0
-    demand_ratio: float = 340 / 383         # D_0 over initial capacity
-    growth: float = 0.0                     # g; E4: 0.01
+    demand_ratio: float = 340 / 383         # D over initial capacity
 
-    # General rate and initial menu
-    rbar: float = 0.16                      # E0r: 0.10, 0.05
-    menu_scaling: str = "scaled"            # scaled | fixed (robustness)
+    # General rate and plants
+    rbar: float = 0.16
     plant_life: int = 10                    # T, delta = 1 / T; Morris 7-19
 
     # Step 1, pricing
-    pricing: str = "cost_edge"              # cost_edge | normal_price | systematic | universal
-    price_floor: str = "unit_cost"          # unit_cost | operating_cost | mean_unit_cost
     price_cut: float = 0.02                 # c, also the entrant's; Morris 0.01-0.05
     u_full: float = 1.0                     # spare capacity: last utilisation below this
-    shortage_step: float = 0.25             # cutting rules; robustness 0.5; Morris 0.1-0.5
-    shortage_rise: float = 0.03             # z, universal undercutting
-    monopoly_cap: float = 3.0               # a firm alone stops at this multiple of its floor
+    shortage_step: float = 0.25             # Morris 0.1-0.5
 
-    # Steps 2 and 3, demand and production
-    chi: float = 1.0                        # Morris 0.25-4
+    # Steps 2 and 3, demand, production and accounts
+    chi: float = 1.0                        # robustness 0.5; Morris 0.25-1
     u_max: float = 1.2                      # overtime limit; 1 gives none; Morris 1-1.4
     payout: float = 0.5                     # d; Morris 0.25-0.75
 
-    # Step 4, scrapping
-    scrap_cost: str = "operating_cost"      # operating_cost | unit_cost (robustness)
+    # Step 4, scrapping and the reserve
     scrap_periods: int = 2
-    reserve: str = "conditional"            # conditional | always | never (sensitivity)
+    scrap_below_cost: bool = True           # R2, open (v5-model.md, section 8)
+    scrap_idle: bool = True                 # R3, open (v5-model.md, section 8)
+    reserve: str = "conditional"
 
     # Step 5, technical change and investment
-    tech_change: str = "marx"               # marx | neutral | categories | none
-    bias: float = 1.5                       # beta; E2: 0, 0.5, 1.5, 3; Morris 0.5-3
+    tech_change: str = "marx"               # marx | none
+    bias: float = 1.5                       # beta; E2: 0, 0.5, 3; Morris 0.5-3
     bias_spread: float = 0.8                # sigma
     design_step: float = 0.05               # A; Morris 0.02-0.10
     draw_prob: float = 0.2                  # pi; Morris 0.1-0.4
     public_lag: int | None = 2              # L; None: never public (robustness)
-    conflict_share: float = 0.5             # q, categories rule
-    lam: float = 0.0                        # lambda; E3: 0, 0.25, 0.5, 0.75, 1
-    investment: str = "retained"            # retained | accelerator
+    lam: float = 0.0                        # lambda; E3: 1
 
     # Step 6, entry and exit
     entry_speed: float = 5.0                # theta; Morris 1-10
@@ -89,11 +77,9 @@ class Parameters:
     entry_window: int = 5                   # r_new: plants aged this or less
     entry_size: float = 0.5                 # entrant's capacity over the mean capacity
     entry_price: str = "undercut"           # undercut | lowest (robustness)
-    entry_label: str = "share"              # share | even (robustness)
+    entry_label: str = "share"              # share | even
     exit_share: float = 0.01
     min_firms: int = 2
-    bankruptcy: str = "off"                 # off | on: a firm also leaves on its losses
-    bankruptcy_loss: float = 0.5            # share of its capital at entry it may lose
 
     @property
     def delta(self) -> float:

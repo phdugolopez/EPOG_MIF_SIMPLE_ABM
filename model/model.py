@@ -1,22 +1,21 @@
-"""The industry at t = 0 and one run (v4-final-model.md, "Initial industry")."""
+"""The industry at t = 0 and one run (v5-model.md, section 2, "Setting and accounts")."""
 from math import fsum
 
 import numpy as np
 
 from equations.setup_initial_plants import initial_ages
-from equations.setup_menu import scaled_menu
 from markets.payments import pay
 from model.entities import Industry, Plant, Technique, new_firm
 from model.scheduler import period
-from parameters import OPTIONS, SHAIKH_MENU, SHAIKH_RATE, Parameters
+from parameters import OPTIONS, SHAIKH_MENU, Parameters
 
 
 def build(params: Parameters, seed: int) -> Industry:
     """The industry before period 0.
 
-    Shaikh's three techniques, scaled to the general rate, each given to one firm of each
-    label. Plants have staggered ages, a firm's cash is the depreciation accumulated on its
-    plants, every share is the capacity share and demand is demand_ratio times capacity.
+    Shaikh's three techniques, each given to firms_per_pair firms of each label. Plants have
+    staggered ages, a firm's cash is the depreciation accumulated on its plants, every share
+    is the capacity share and demand is demand_ratio times capacity.
     """
     check_options(params)
 
@@ -24,8 +23,8 @@ def build(params: Parameters, seed: int) -> Industry:
     key = np.random.SeedSequence(seed, spawn_key=(0,))
     industry = Industry(params, seed, np.random.default_rng(key), demand_0=0.0)
 
-    # The public menu follows the general rate, and with it the cost of every plant.
-    industry.public = initial_menu(params)
+    # The public menu is Shaikh's table.
+    industry.public = initial_menu()
 
     # One firm for each pair (technique, label), firms_per_pair times.
     for name, label, output in params.start * params.firms_per_pair:
@@ -50,14 +49,12 @@ def check_options(params: Parameters) -> None:
     for name, levels in OPTIONS.items():
         level = getattr(params, name)
         if level not in levels:
-            raise ValueError(f"{name} = {level!r}: the levels are {', '.join(levels)}")
+            raise ValueError(f"{name} = {level!r}: the levels are {', '.join(map(str, levels))}")
 
 
-def initial_menu(params: Parameters) -> list[Technique]:
-    """The public menu at t = 0: Shaikh's table scaled to rbar, or the table itself under
-    menu_scaling = "fixed". Its techniques count as run from the start."""
-    rows = scaled_menu(SHAIKH_MENU, SHAIKH_RATE, params.rbar, params.delta, params.menu_scaling)
-    return [Technique(name, ucs, kappa, first_run=0) for name, ucs, kappa in rows]
+def initial_menu() -> list[Technique]:
+    """The public menu at t = 0: Shaikh's table. Its techniques count as run from the start."""
+    return [Technique(name, ucs, kappa, first_run=0) for name, ucs, kappa in SHAIKH_MENU]
 
 
 def add_initial_firm(industry: Industry, name: str, label: str, output: float) -> None:
@@ -76,9 +73,6 @@ def add_initial_firm(industry: Industry, name: str, label: str, output: float) -
     # Its cash is the depreciation accumulated on them: it backs the reserves they release.
     accumulated = fsum(plant.cost - plant.book_value for plant in firm.plants)
     pay(industry.roe, firm, accumulated)
-
-    # Its capital at entry is its net worth: cash and book value, the cost of its plants.
-    firm.capital_in = fsum(plant.cost for plant in firm.plants)
 
 
 def run(params: Parameters = Parameters(), seed: int = 0) -> Industry:

@@ -5,8 +5,6 @@
 Left: the profit rate of each technique against the price, at the rate of the table, 0.16.
 Right: the same rates less the rate of D2, the technique with the lowest unit cost; above a
 price of 85.15 another technique has the higher rate, so the two rules choose differently.
-On the scaled menu the rates are those of the table times rbar / 0.16 at every price, so
-the two panels keep their shape, and the prices at which the rules part, at every rate.
 """
 import matplotlib.pyplot as plt
 
@@ -14,7 +12,7 @@ from equations.common_profit_rate import profit_rate_at_price
 from equations.common_regulating_price import price_of_production
 from equations.common_unit_cost import unit_cost
 from figures import style
-from parameters import SHAIKH_MENU, SHAIKH_RATE, Parameters
+from parameters import SHAIKH_MENU, Parameters
 
 DELTA = Parameters().delta
 MENU = {name: (ucs, kappa) for name, ucs, kappa in SHAIKH_MENU}
@@ -57,7 +55,7 @@ def main():
               ha="right", va="bottom", fontsize=7.5, color=style.SECONDARY)
     gaps.annotate(f"{edge:.2f}", (edge, 0.0), xytext=(-3, 5), textcoords="offset points",
                   ha="right", fontsize=7.5, color=style.SECONDARY)
-    regulating = price_of_production(*MENU["D2"], DELTA, SHAIKH_RATE)
+    regulating = price_of_production(*MENU["D2"], DELTA, Parameters().rbar)
     gaps.axvline(regulating, color=style.AXIS, linewidth=0.8)
     gaps.text(regulating, 1.86, " price of production\n of D2, at every r̄", fontsize=6.5,
               color=style.SECONDARY, va="top")

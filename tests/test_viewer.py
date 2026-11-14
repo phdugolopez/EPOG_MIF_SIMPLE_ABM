@@ -30,7 +30,7 @@ class TestTrace(unittest.TestCase):
 
     def test_the_period_table_is_that_of_a_run_of_the_model(self):
         self.assertEqual(self.industry.rows, run(self.params, seed=0).rows)
-        for overrides in ({"pricing": "universal", "investment": "accelerator"},
+        for overrides in ({"entry_label": "even", "lam": 1.0},
                           {"rule_okishio": "unit_cost", "tech_change": "none"}):
             params = replace(Parameters(), periods=30, **overrides)
             self.assertEqual(trace(params, 4)[0].rows, run(params, 4).rows)
@@ -137,39 +137,39 @@ class TestPriceSpread(unittest.TestCase):
 
 class TestSettings(unittest.TestCase):
     def test_a_value_is_converted_by_the_type_of_its_field(self):
-        self.assertEqual(convert("rbar", "0.05"), 0.05)
+        self.assertEqual(convert("bias", "0.5"), 0.5)
         self.assertEqual(convert("periods", "30"), 30)
-        self.assertEqual(convert("pricing", "universal"), "universal")
+        self.assertEqual(convert("entry_label", "even"), "even")
+        self.assertIs(convert("scrap_idle", "false"), False)
         self.assertEqual(convert("public_lag", "3"), 3)
         self.assertIsNone(convert("public_lag", "none"))
         self.assertIsInstance(convert("plant_life", "7"), int)
         self.assertIsInstance(convert("plant_size", "40"), float)
 
     def test_a_wrong_name_or_a_value_of_the_wrong_type_is_refused(self):
-        for name, text in (("u_target", "0.9"), ("price_rule", "universal"), ("periods", "3.5"),
-                           ("rbar", "low"), ("start", "D1")):
+        for name, text in (("u_target", "0.9"), ("pricing", "universal"), ("periods", "3.5"),
+                           ("bias", "low"), ("start", "D1"), ("scrap_idle", "no")):
             with self.assertRaises(ValueError, msg=name):
                 convert(name, text)
 
     def test_the_settings_give_the_overrides_and_the_population(self):
-        overrides, population = read_settings(["pricing=universal", "rbar=0.05",
+        overrides, population = read_settings(["entry_label=even", "bias=0.5",
                                                "population=all_unit_cost"])
-        self.assertEqual(overrides, {"pricing": "universal", "rbar": 0.05})
+        self.assertEqual(overrides, {"entry_label": "even", "bias": 0.5})
         self.assertEqual(population, "all_unit_cost")
         self.assertEqual(read_settings([]), ({}, "mixed"))
-        for pairs in (["population=all"], ["pricing"], ["no_such=1"]):
+        for pairs in (["population=all"], ["bias"], ["no_such=1"]):
             with self.assertRaises(ValueError):
                 read_settings(pairs)
 
     def test_a_misspelt_level_is_refused_by_the_model(self):
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaises(ValueError):
-                show_run(["pricing=leader_follow"], figure=False, folder=pathlib.Path(folder))
+                show_run(["tech_change=neutral"], figure=False, folder=pathlib.Path(folder))
 
     def test_the_folder_is_named_after_the_settings_and_the_seed(self):
         self.assertEqual(run_name([], 0), "defaults_seed_0")
-        self.assertEqual(run_name(["rbar=0.05", "pricing=universal"], 7),
-                         "pricing=universal_rbar=0.05_seed_7")
+        self.assertEqual(run_name(["lam=1", "bias=0.5"], 7), "bias=0.5_lam=1_seed_7")
 
 
 class TestFiles(unittest.TestCase):

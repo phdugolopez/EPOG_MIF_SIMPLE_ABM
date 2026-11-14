@@ -2,10 +2,11 @@
 
     j* = argmin over the menu of  ucs_j + (delta + h) kappa_j
 
-Source: v4-final-model.md, "The one rule that differs". A tie goes to the lower kappa, then
-to the lower operating cost. The frontier is for speed only, as in version 3 (v4-plan.md,
-section 6): a technique that another beats on both unit cost and kappa is chosen at no hurdle
-and never sets the hurdle, so dropping it changes no choice.
+Source: v5-model.md, section 2, "Step 5, technical change and investment", rule T3;
+v4-final-model.md, "The one rule that differs". A tie goes to the lower kappa, then to the
+lower operating cost. The frontier is for speed only, as in version 3 (v4-plan.md, section 6):
+a technique that another beats on both unit cost and kappa is chosen at no hurdle and never
+sets the hurdle, so dropping it changes no choice.
 """
 from equations.common_unit_cost import unit_cost
 

@@ -1,7 +1,7 @@
 """Unit cost of a technique: uc = ucs + delta kappa.
 
-Source: v4-final-model.md, "Setting". The operating cost ucs is Shaikh's prime cost; the unit
-cost adds depreciation, delta = 1 / T.
+Source: v5-model.md, section 2, "Setting and accounts", rule S1; v4-final-model.md, "Setting".
+The operating cost ucs is Shaikh's prime cost; the unit cost adds depreciation, delta = 1 / T.
 """
 
 
