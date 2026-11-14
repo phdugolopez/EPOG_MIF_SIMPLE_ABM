@@ -1,0 +1,9 @@
+cell,population,seeds,mutant_share,mutant_share_half,above_0.1,extinct,above_0.9
+invader_shaikh_cost_edge,mixed,500,0.331881,0.0205407,0.858,0.036,0.036
+invader_shaikh_cost_edge,all_profit_rate,500,0.102624,0.0109494,0.392,0.318,0.002
+invader_okishio_cost_edge,mixed,500,0.00266907,0.00146989,0.012,0.964,0
+invader_okishio_cost_edge,all_unit_cost,500,0.102936,0.0118014,0.376,0.346,0.002
+invader_shaikh_universal,mixed,500,0.0974666,0.00252032,0.368,0,0
+invader_shaikh_universal,all_profit_rate,500,0.100552,0.00279066,0.414,0.002,0
+invader_okishio_universal,mixed,500,0.165289,0.00544287,0.874,0,0
+invader_okishio_universal,all_unit_cost,500,0.0987304,0.00271945,0.384,0.002,0

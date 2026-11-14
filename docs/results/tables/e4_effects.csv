@@ -1,0 +1,12 @@
+factor,level,cells,mean_share_won,mean_gap,unit_cost_wins,profit_rate_wins,beyond_drift
+tech,marx,24,0.486289,-0.0125839,6,11,15
+tech,categories,24,0.464483,-0.0326401,5,10,11
+pricing,cost_edge,16,0.717088,0.219466,10,0,9
+pricing,systematic,16,0.389983,-0.107102,1,8,9
+pricing,universal,16,0.319087,-0.1802,0,13,8
+investment,retained,24,0.557633,0.0628364,9,8,13
+investment,accelerator,24,0.393139,-0.10806,2,13,13
+growth,0,24,0.454251,-0.0426317,5,11,12
+growth,0.01,24,0.496522,-0.00259231,6,10,14
+rbar,0.16,24,0.463167,-0.0295639,7,13,19
+rbar,0.1,24,0.487605,-0.0156601,4,8,7
