@@ -20,7 +20,8 @@ START = tuple((name, label, output)
 OPTIONS = {
     "rule_shaikh": ("unit_cost", "profit_rate"),
     "rule_okishio": ("unit_cost", "profit_rate"),
-    "reserve": ("conditional",),
+    "knowledge": ("true", "published", "none"),
+    "reserve": ("conditional", "flow", "all_funds"),
     "tech_change": ("marx", "none"),
     "entry_price": ("undercut", "lowest"),
     "entry_label": ("share", "even"),
@@ -37,7 +38,7 @@ class Parameters:
     rule_shaikh: str = "unit_cost"          # unit_cost | profit_rate
     rule_okishio: str = "profit_rate"       # unit_cost | profit_rate
     start: tuple = START
-    firms_per_pair: int = 1                 # robustness: 1 and 10
+    firms_per_pair: int = 5                 # S4; robustness: 1 and 10
     plant_size: float = 20.0                # S; Morris 10-40
     initial_price: float = 100.0
     demand_ratio: float = 340 / 383         # D over initial capacity
@@ -47,6 +48,7 @@ class Parameters:
     plant_life: int = 10                    # T, delta = 1 / T; Morris 7-19
 
     # Step 1, pricing
+    knowledge: str = "published"            # true | published | none (E7)
     price_cut: float = 0.02                 # c, also the entrant's; Morris 0.01-0.05
     u_full: float = 1.0                     # spare capacity: last utilisation below this
     shortage_step: float = 0.25             # Morris 0.1-0.5
@@ -54,13 +56,13 @@ class Parameters:
     # Steps 2 and 3, demand, production and accounts
     chi: float = 1.0                        # robustness 0.5; Morris 0.25-1
     u_max: float = 1.2                      # overtime limit; 1 gives none; Morris 1-1.4
-    payout: float = 0.5                     # d; Morris 0.25-0.75
+    payout: float = 0.4                     # d, S6; robustness 0.5; Morris 0.25-0.75
 
     # Step 4, scrapping and the reserve
     scrap_periods: int = 2
     scrap_below_cost: bool = True           # R2, open (v5-model.md, section 8)
     scrap_idle: bool = True                 # R3, open (v5-model.md, section 8)
-    reserve: str = "conditional"
+    reserve: str = "conditional"            # conditional | flow | all_funds (robustness)
 
     # Step 5, technical change and investment
     tech_change: str = "marx"               # marx | none

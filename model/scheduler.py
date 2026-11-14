@@ -13,7 +13,9 @@ from typing import NamedTuple
 from equations.accounts_depreciation import depreciation
 from equations.accounts_dividends import dividends
 from equations.accounts_merit_order import dispatch
+from equations.common_capital_stays import capital_stays
 from equations.common_hurdle import evaluation_price, hurdle
+from equations.common_profit_rate import profit_rate_at_price
 from equations.common_regulating_price import price_of_production, regulating_technique
 from equations.common_technique_choice import choose_technique, frontier, technique_cost
 from equations.common_unit_cost import unit_cost
@@ -24,14 +26,15 @@ from equations.entry_probability import entry_probability
 from equations.investment_draw_marx import draw_marx
 from equations.investment_retained_earnings import plants_affordable
 from equations.pricing_cutting import cutting_price
-from equations.pricing_entitlement import entitled_cost_edge
+from equations.pricing_entitlement import entitled_cost_edge, entitled_own_price
+from equations.pricing_visible_cost import visible_cost
 from equations.scrapping_below_cost import periods_below_cost
 from equations.scrapping_idle_plants import periods_idle
 from equations.scrapping_retirement import retirement_reason
 from markets.entry_exit import create_entrant, remove_firm, rescale_shares
 from markets.goods_market import allocate
 from markets.payments import pay
-from markets.plant_market import buy_plant, remove_plant
+from markets.plant_market import buy_plant, record_order, remove_plant, withdraw
 from model.entities import Firm, Technique
 from model.outputs import count, record_end, record_production
 from parameters import EPS, LABELS, MONEY_EPS
@@ -93,6 +96,7 @@ class Quote(NamedTuple):
     firm: Firm
     price: float           # the price it posted last period
     cost: float            # the unit cost of its best plant: also its floor
+    visible: float         # its cost as its rivals can know it
     normal_price: float    # the price of production of its best plant
     spare: bool            # whether it had spare capacity last period
 
@@ -102,8 +106,8 @@ def set_prices(industry) -> None:
 
     Every firm with a plant in operation posts a price from last period's prices and last
     period's shortage (P1), follows the lowest rival price down to the unit cost of its best
-    plant (P2), and undercuts it with a cost edge (P3). A firm without a plant in operation
-    keeps its price.
+    plant (P2), and undercuts it when it may by what it knows of its rivals' costs, under
+    the option `knowledge` (P3). A firm without a plant in operation keeps its price.
 
     Reads each firm's price, util and plants (unit cost, kappa, last output), and
     industry.excess. Writes firm.price and firm.cut.
@@ -133,10 +137,16 @@ def read_quote(firm, industry) -> Quote:
     # The best plant has the lowest unit cost; a tie goes to the lower capital per unit.
     best = min(firm.plants, key=lambda plant: (plant_unit_cost(plant, p), plant.technique.kappa))
     cost = plant_unit_cost(best, p)
+
+    # Its rivals see the unit costs of its plants on published techniques, or the menu's.
+    published = [plant_unit_cost(plant, p) for plant in firm.plants
+                 if plant.technique not in industry.waiting]
+    menu = [unit_cost(technique.ucs, technique.kappa, p.delta) for technique in industry.public]
     return Quote(
         firm=firm,
         price=firm.price,
         cost=cost,
+        visible=visible_cost(published, menu),
         normal_price=cost + p.rbar * best.technique.kappa,
         spare=firm.util < p.u_full,
     )
@@ -156,12 +166,19 @@ def cutting_step(own: Quote, rivals: list[Quote], excess: float, p) -> tuple[flo
 
 
 def is_entitled(own: Quote, rivals: list[Quote], p) -> bool:
-    """Whether the firm may undercut the lowest price of its rivals (P3)."""
+    """Whether the firm may undercut the lowest price of its rivals, by what it knows of
+    their costs (P3 and the option `knowledge`)."""
     if not rivals:
         return False
     lowest = min(rival.price for rival in rivals)
-    # The unit costs of the rivals that posted that lowest price.
-    costs_at_lowest = [rival.cost for rival in rivals if isclose(rival.price, lowest)]
+    if p.knowledge == "none":
+        return entitled_own_price(own.spare, lowest, own.normal_price)
+
+    # The rivals that posted that lowest price, and their costs as the firm knows them.
+    at_lowest = [rival for rival in rivals if isclose(rival.price, lowest)]
+    costs_at_lowest = [rival.cost for rival in at_lowest]
+    if p.knowledge == "published":
+        costs_at_lowest = [rival.visible for rival in at_lowest]
     return entitled_cost_edge(own.spare, own.cost, costs_at_lowest)
 
 
@@ -254,16 +271,19 @@ def run_plants(firm, p) -> None:
         plant.output = output
 
     # The profit of a plant is after its depreciation of the period.
+    charges = []
     for plant in firm.plants:
         charge = depreciation(plant.cost, plant.book_value, p.delta)
         plant.profit = (firm.price - plant.technique.ucs) * plant.output - charge
         plant.book_value -= charge
         plant.age += 1
+        charges.append(charge)
+    firm.depreciation = fsum(charges)
 
 
 def settle_accounts(industry, firm) -> None:
     """The accounts of a firm for the period: sales, operating costs, profit, dividends and
-    what joins the funds."""
+    what joins the funds, the depreciation charged included under `flow` and `all_funds`."""
     p = industry.params
 
     # Sales come in and operating costs go out.
@@ -278,6 +298,15 @@ def settle_accounts(industry, firm) -> None:
     pay(firm, industry.roe, paid)
     count(industry, firm, "dividends", paid)
     firm.funds += firm.profit - paid
+
+    # Under `flow` the depreciation of the period joins the funds if capital stays, on last
+    # period's r_new, and is paid out otherwise; under `all_funds` it joins the funds.
+    if p.reserve == "flow" and capital_stays(industry.r_new, p.rbar):
+        firm.funds += firm.depreciation
+    elif p.reserve == "flow":
+        withdraw(industry, firm, firm.depreciation)
+    elif p.reserve == "all_funds":
+        firm.funds += firm.depreciation
 
     # Utilisation is sales over normal capacity, so it passes 1 with overtime. A firm
     # without a plant in operation keeps its last utilisation.
@@ -344,7 +373,8 @@ def invest(industry) -> None:
     computes its hurdle at its evaluation price (T4) and picks its best technique on the
     public menu and its own designs (T3). With a plant in operation it may draw a design (T1),
     kept if its own rule prefers it (T2). It then orders the plants its funds, still in cash,
-    pay for (T5).
+    pay for (T5); under `reserve` = all_funds, only if capital stays, and it otherwise pays
+    its funds out.
 
     Reads the firm's stream; the public menu and firm.known; price and reg_price; funds and
     cash. Writes hurdle and known; pending_plants, cash and funds through
@@ -377,10 +407,18 @@ def invest(industry) -> None:
                 firm.hurdle = hurdle(firm.rule, eval_price, menu, p.delta)
                 count(industry, firm, "kept", 1)
 
+        # Under `all_funds`, if capital leaves the industry, its funds leave with it.
+        if p.reserve == "all_funds" and not capital_stays(industry.r_new, p.rbar):
+            firm.funds -= withdraw(industry, firm, max(firm.funds, 0.0))
+
         # It orders plants of its best technique: paid now, delivered next period.
         plants = plants_affordable(min(firm.funds, firm.cash), best.kappa * p.plant_size)
         for _ in range(plants):
             buy_plant(industry, firm, best, "ordered")
+        # Its hurdle, and the rate it expects of the technique at its evaluation price.
+        if plants > 0:
+            expected = profit_rate_at_price(eval_price, best.ucs, best.kappa, p.delta)
+            record_order(industry, firm, plants, expected)
         # An order is dearer when the unit-cost rule would have chosen another technique.
         if plants > 0 and best is not choose_technique(menu, 0.0, p.delta):
             count(industry, firm, "orders_dearer", plants)

@@ -85,7 +85,9 @@ The harness starts its workers by `spawn`: call it from a module or a script fil
 
 ## Where the build stands
 
-Stages 0 to 2 are done: the plan and the register; the period tables of v4 for seeds 0 to 4
-stored as the reference (`tests/fixtures/`); the deletion of what the specification removes.
-With one firm per pair and a payout of 0.5 the model gives every column of the reference,
-exactly. The stages are in section 13 of `docs/design/v5-plan.md`.
+Stages 0 to 3 are done: the plan and the register; the period tables of v4 for seeds 0 to 4
+stored as the reference (`tests/fixtures/`); the deletion; then `knowledge`, the baseline of
+30 firms and a payout of 0.4, the `reserve` levels `flow` and `all_funds`, and the six
+measures. With `knowledge` = true, one firm per pair, a payout of 0.5 and `entry_label` =
+share the model gives every column of the reference, exactly. A run at the baseline takes
+about 0.3 s. The stages are in section 13 of `docs/design/v5-plan.md`.

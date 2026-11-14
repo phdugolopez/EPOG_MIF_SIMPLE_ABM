@@ -3,9 +3,11 @@ section 2, "Step 1, pricing")."""
 import unittest
 
 from equations.pricing_cutting import cutting_price
-from equations.pricing_entitlement import entitled_cost_edge
+from equations.pricing_entitlement import entitled_cost_edge, entitled_own_price
+from equations.pricing_visible_cost import visible_cost
 from helpers import add_firm, empty_industry, industry
 from markets.plant_market import buy_plant
+from model.entities import Plant, Technique
 from model.scheduler import STEPS, close_period, read_quote, set_prices, start_period
 
 
@@ -231,6 +233,118 @@ class TestFullRun(unittest.TestCase):
                             floor = read_quote(firm, ind).cost
                             self.assertGreaterEqual(firm.price, floor - 1e-9)
             close_period(ind)
+
+
+def with_design(ind, firm, ucs: float, kappa: float = 150.0) -> Technique:
+    """Give a firm one plant of a design of its own that has run and is not yet public."""
+    design = Technique(f"design of {firm.id}", ucs, kappa, first_run=0)
+    ind.waiting.append(design)
+    cost = kappa * ind.params.plant_size
+    firm.plants.append(Plant(design, ind.params.plant_size, cost, cost))
+    return design
+
+
+class TestVisibleCost(unittest.TestCase):
+    def test_the_lowest_published_cost_or_the_menu_s(self):
+        self.assertEqual(visible_cost([78.0, 75.0], [78.0, 76.0, 75.0]), 75.0)
+        self.assertEqual(visible_cost([], [78.0, 76.0, 74.999]), 74.999)
+
+    def test_a_rival_on_a_published_technique_shows_its_true_cost(self):
+        ind = empty_industry()
+        rival = add_firm(ind, technique=ind.public[1])
+        quote = read_quote(rival, ind)
+        self.assertEqual(quote.visible, quote.cost)
+
+    def test_a_design_still_waiting_is_not_seen(self):
+        """A rival with a plant of D1 and one of a cheaper design shows D1's cost; with the
+        design alone it shows the lowest unit cost of the menu, D2's."""
+        ind = empty_industry()
+        rival = add_firm(ind, technique=ind.public[1])
+        with_design(ind, rival, ucs=55.0)
+        quote = read_quote(rival, ind)
+        self.assertAlmostEqual(quote.cost, 55.0 + 15.0, places=9)
+        self.assertAlmostEqual(quote.visible, 61.77 + 14.231, places=9)
+        alone = add_firm(ind, plants=0)
+        with_design(ind, alone, ucs=55.0)
+        self.assertAlmostEqual(read_quote(alone, ind).visible, 59.21 + 15.789, places=9)
+
+    def test_a_design_that_has_become_public_is_seen(self):
+        ind = empty_industry()
+        rival = add_firm(ind, technique=ind.public[1])
+        design = with_design(ind, rival, ucs=55.0)
+        ind.waiting.remove(design)
+        quote = read_quote(rival, ind)
+        self.assertEqual(quote.visible, quote.cost)
+
+
+class TestKnowledge(unittest.TestCase):
+    def two_firms(self, knowledge, own_ucs, rival_ucs):
+        """Two firms at 100 with spare capacity, each on a design of its own still waiting:
+        the firm's at own_ucs, the rival's at rival_ucs (kappa 150, depreciation 15)."""
+        ind = empty_industry(knowledge=knowledge)
+        firm = add_firm(ind, plants=0, price=100.0)
+        rival = add_firm(ind, plants=0, price=100.0)
+        with_design(ind, firm, own_ucs)
+        with_design(ind, rival, rival_ucs)
+        for each in ind.firms:
+            each.util = 0.8
+        set_prices(ind)
+        return firm, rival
+
+    def test_true_reads_the_rival_s_true_cost(self):
+        firm, rival = self.two_firms("true", own_ucs=57.0, rival_ucs=55.0)
+        self.assertEqual((firm.price, firm.cut), (100.0, False))
+        self.assertEqual((rival.price, rival.cut), (98.0, True))
+
+    def test_published_sees_only_the_menu_behind_a_design_still_waiting(self):
+        """Both firms are below the menu's lowest unit cost (75.0): each sees an edge over
+        the other and both cut, though one is dearer than the other."""
+        firm, rival = self.two_firms("published", own_ucs=57.0, rival_ucs=55.0)
+        self.assertEqual((firm.price, firm.cut), (98.0, True))
+        self.assertEqual((rival.price, rival.cut), (98.0, True))
+
+    def test_published_gives_no_edge_at_the_menu_s_cost(self):
+        firm, rival = self.two_firms("published", own_ucs=59.999, rival_ucs=55.0)
+        self.assertEqual((firm.price, firm.cut), (100.0, False))
+
+    def test_none_cuts_above_its_own_price_of_production_whatever_the_rivals_cost(self):
+        """Three firms on D2, price of production 100.26: at 110 all cut under `none`, and
+        none under the two other levels."""
+        for knowledge, expected in (("none", 107.8), ("true", 110.0), ("published", 110.0)):
+            ind = empty_industry(knowledge=knowledge)
+            firms = [add_firm(ind, technique=ind.public[2], price=110.0) for _ in range(3)]
+            for firm in firms:
+                firm.util = 0.8
+            set_prices(ind)
+            for firm in firms:
+                self.assertAlmostEqual(firm.price, expected, places=9, msg=knowledge)
+
+    def test_none_does_not_cut_at_or_below_its_own_price_of_production_even_with_an_edge(self):
+        ind = empty_industry(knowledge="none")
+        low = add_firm(ind, technique=ind.public[2], price=100.0)
+        dear = add_firm(ind, technique=ind.public[0], price=100.0)
+        for firm in ind.firms:
+            firm.util = 0.8
+        set_prices(ind)
+        self.assertEqual((low.price, low.cut), (100.0, False))
+        self.assertEqual((dear.price, dear.cut), (100.0, False))
+
+    def test_none_needs_spare_capacity(self):
+        self.assertTrue(entitled_own_price(True, 110.0, 100.26))
+        self.assertFalse(entitled_own_price(False, 110.0, 100.26))
+        self.assertFalse(entitled_own_price(True, 100.26, 100.26))
+        self.assertFalse(entitled_own_price(True, 99.0, 100.26))
+
+    def test_reversing_the_firms_gives_the_same_prices_at_every_level(self):
+        for knowledge in ("true", "published", "none"):
+            straight = industry(knowledge=knowledge)
+            reverse = industry(knowledge=knowledge)
+            reverse.firms.reverse()
+            for _ in range(3):
+                set_prices(straight)
+                set_prices(reverse)
+            self.assertEqual({firm.id: firm.price for firm in straight.firms},
+                             {firm.id: firm.price for firm in reverse.firms}, knowledge)
 
 
 if __name__ == "__main__":

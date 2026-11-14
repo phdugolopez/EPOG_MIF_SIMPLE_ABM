@@ -88,6 +88,31 @@ class TestInvest(unittest.TestCase):
         invest(ind)
         self.assertEqual(firm.pending_plants, [])
 
+    def test_an_order_records_the_hurdle_and_the_rate_expected_times_the_plants(self):
+        """v5-model.md, section 4. A profit-rate firm at 100 orders 2 plants of D1, whose
+        rate at 100 is its hurdle."""
+        ind, firm = self.firm(label="okishio", funds=6000.0, cash=9000.0)
+        invest(ind)
+        self.assertEqual(len(firm.pending_plants), 2)
+        rate = (100.0 - 61.77 - 14.231) / 142.31
+        self.assertAlmostEqual(firm.hurdle, rate, places=9)
+        self.assertAlmostEqual(tallied(ind, "hurdle_orders", firm=firm), 2 * rate, places=9)
+        self.assertAlmostEqual(tallied(ind, "expected_orders", firm=firm), 2 * rate, places=9)
+
+    def test_a_unit_cost_firm_records_a_hurdle_of_zero_and_the_rate_at_its_price(self):
+        ind, firm = self.firm(funds=6000.0, cash=9000.0)
+        invest(ind)
+        self.assertEqual(len(firm.pending_plants), 1)                 # D2: 3,157.8
+        self.assertEqual(tallied(ind, "hurdle_orders", firm=firm), 0.0)
+        rate = (100.0 - 59.21 - 15.789) / 157.89
+        self.assertAlmostEqual(tallied(ind, "expected_orders", firm=firm), rate, places=9)
+
+    def test_without_an_order_nothing_is_recorded(self):
+        ind, firm = self.firm(funds=100.0, cash=9000.0)
+        invest(ind)
+        self.assertEqual(tallied(ind, "hurdle_orders", firm=firm), 0.0)
+        self.assertEqual(tallied(ind, "expected_orders", firm=firm), 0.0)
+
     def test_the_order_of_the_firms_does_not_matter(self):
         orders = []
         for reverse in (False, True):
@@ -237,6 +262,45 @@ class TestReserve(unittest.TestCase):
         ind, firm = self.last_period_of_a_plant(rival_price=90.0)
         self.assertLess(ind.r_new, 0.16)
         self.assert_withdrawn(ind, firm)
+
+class TestAllFunds(unittest.TestCase):
+    """v5-model.md, the option `reserve` = all_funds: a firm orders plants only if new
+    plants earned the general rate, and otherwise pays out all its funds."""
+
+    def firm(self, r_new, funds=6000.0, cash=9000.0):
+        ind = empty_industry(tech_change="none", reserve="all_funds")
+        firm = add_firm(ind, plants=2, cash=cash)
+        firm.funds = funds
+        ind.r_new = r_new
+        ind.reg_price = REG_PRICE
+        invest(ind)
+        return ind, firm
+
+    def test_with_new_plants_at_the_general_rate_it_orders_as_under_retained_earnings(self):
+        for r_new in (0.16, 0.30, None):
+            ind, firm = self.firm(r_new)
+            self.assertEqual(len(firm.pending_plants), 1)               # 6,000 / 3,157.8
+            self.assertEqual(tallied(ind, "withdrawn"), 0.0)
+
+    def test_below_it_it_orders_nothing_and_pays_out_its_funds(self):
+        ind, firm = self.firm(0.10)
+        self.assertEqual(firm.pending_plants, [])
+        self.assertAlmostEqual(tallied(ind, "withdrawn"), 6000.0, places=9)
+        self.assertAlmostEqual(firm.funds, 0.0, places=9)
+        self.assertAlmostEqual(firm.cash, 3000.0, places=9)
+        self.assertAlmostEqual(cash_total(ind), 0.0, places=9)
+
+    def test_it_pays_out_its_funds_as_far_as_they_are_in_cash(self):
+        ind, firm = self.firm(0.10, funds=6000.0, cash=2500.0)
+        self.assertAlmostEqual(tallied(ind, "withdrawn"), 2500.0, places=9)
+        self.assertAlmostEqual(firm.funds, 3500.0, places=9)
+        self.assertEqual(firm.cash, 0.0)
+
+    def test_negative_funds_pay_nothing_out(self):
+        ind, firm = self.firm(0.10, funds=-100.0)
+        self.assertEqual(tallied(ind, "withdrawn"), 0.0)
+        self.assertEqual(firm.funds, -100.0)
+
 
 class TestBuyPlant(unittest.TestCase):
     def setUp(self):

@@ -51,9 +51,15 @@ EXPERIMENTS = {
                  "lam_0_T400": {"lam": 0.0, "periods": 400}}, ALL, 200),
     # Can one firm of a rule invade the other?
     "E6": {f"invader_{mutant}": invasion_cell(mutant) for mutant in LABELS},
+    # What must firms know? (published is E1.)
+    "E7": cells({f"knowledge_{level}{tag}": {"knowledge": level, **bias}
+                 for tag, bias in (("", {}), ("_beta_0.5", {"bias": 0.5}))
+                 for level in ("true", "none")}, ALL, 200),
     # Do the devices matter?
     "robustness": {
-        **cells({"no_overtime": {"u_max": 1.0},
+        **cells({"reserve_flow": {"reserve": "flow"},
+                 "reserve_all_funds": {"reserve": "all_funds"},
+                 "no_overtime": {"u_max": 1.0},
                  "entry_lowest": {"entry_price": "lowest"},
                  "private_designs": {"public_lag": None},
                  "firms_6": {"firms_per_pair": 1},

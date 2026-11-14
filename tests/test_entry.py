@@ -173,6 +173,18 @@ class TestEntrant(unittest.TestCase):
         self.assertEqual(tallied(ind, "cap_entry", firm=entrant), 60.0)
         self.assertEqual(tallied(ind, "entries", label="shaikh"), 1.0)
 
+    def test_its_order_records_its_hurdle_and_the_rate_it_expects(self):
+        """v5-model.md, section 4: three plants, at its hurdle and at the rate of its
+        technique at the lowest price."""
+        ind, first, second = two_incumbents()
+        entrant = create_entrant(ind, u_parent=0.1, u_flip=0.5)
+        technique = entrant.pending_plants[0].technique
+        rate = (entrant.price / (1.0 - 0.02) - technique.ucs - 0.1 * technique.kappa)
+        self.assertAlmostEqual(tallied(ind, "hurdle_orders", firm=entrant),
+                               3 * entrant.hurdle, places=9)
+        self.assertAlmostEqual(tallied(ind, "expected_orders", firm=entrant),
+                               3 * rate / technique.kappa, places=9)
+
     def test_its_share_is_its_capacity_over_next_period_s_capacity(self):
         ind, first, second = two_incumbents()
         entrant = create_entrant(ind, u_parent=0.1, u_flip=0.5)

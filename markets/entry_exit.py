@@ -4,13 +4,14 @@
 from math import fsum
 
 from equations.common_hurdle import evaluation_price, hurdle
+from equations.common_profit_rate import profit_rate_at_price
 from equations.common_technique_choice import choose_technique
 from equations.common_unit_cost import unit_cost
 from equations.entry_inherited_rule import inherited_label
 from equations.entry_price import entrant_price
 from equations.entry_size import entrant_plants
 from markets.payments import pay
-from markets.plant_market import buy_plant
+from markets.plant_market import buy_plant, record_order
 from model.entities import Firm, new_firm
 from model.outputs import count
 
@@ -80,6 +81,8 @@ def create_entrant(industry, u_parent: float, u_flip: float) -> Firm:
     firm.funds += equity
     for _ in range(plants):
         buy_plant(industry, firm, technique, "entry")
+    expected = profit_rate_at_price(eval_price, technique.ucs, technique.kappa, p.delta)
+    record_order(industry, firm, plants, expected)
     count(industry, firm, "entries", 1)
     if technique is not choose_technique(industry.public, 0.0, p.delta):
         count(industry, firm, "orders_dearer", plants)

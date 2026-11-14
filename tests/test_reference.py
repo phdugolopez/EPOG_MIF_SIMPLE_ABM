@@ -20,7 +20,7 @@ from parameters import Parameters
 FIXTURE = pathlib.Path(__file__).resolve().parent / "fixtures" / "v4_reference.json.gz"
 SEEDS = range(5)
 # The settings under which version 5 is version 4.
-V4_SETTINGS = {}
+V4_SETTINGS = {"knowledge": "true", "firms_per_pair": 1, "payout": 0.5, "entry_label": "share"}
 
 
 def v4_parameters() -> Parameters:

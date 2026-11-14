@@ -50,6 +50,7 @@ class Firm:
     cash: float = 0.0                  # money; moves only through pay()
     funds: float = 0.0                 # what it may invest
     profit: float = 0.0                # this period, after depreciation
+    depreciation: float = 0.0          # charged on its plants this period
     write_offs: float = 0.0            # book value of the plants it scrapped, cumulated
     cut: bool = False                  # whether it undercut at step 1
     active: bool = False               # whether it had a plant in operation at step 3

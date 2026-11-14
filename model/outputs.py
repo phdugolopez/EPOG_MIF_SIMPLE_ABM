@@ -1,4 +1,5 @@
-"""The tally of a period's flows and the period table (v4-plan.md, sections 4 and 8).
+"""The tally of a period's flows and the period table (v4-plan.md, sections 4 and 8;
+v5-plan.md, section 7).
 
 The table has one row per period and label, in industry.rows. It observes and never decides:
 it draws no random number and writes nothing a rule reads. Undefined values are None.
@@ -16,7 +17,8 @@ from parameters import LABELS
 # The flows of a period, in the order of their columns in the period table.
 KEYS = ("dividends", "cap_retired", "cap_retired_age", "cap_retired_cost", "cap_retired_idle",
         "cap_released", "withdrawn", "cap_ordered", "cap_exit", "cap_entry",
-        "orders", "orders_dearer", "drawn", "kept", "entries", "exits")
+        "orders", "orders_dearer", "drawn", "kept", "entries", "exits",
+        "written_off", "hurdle_orders", "expected_orders")
 
 
 class Flow(NamedTuple):
@@ -100,11 +102,20 @@ def industry_columns(industry) -> dict:
 
     # The realised rate of each firm in operation: profit over the purchase cost of its plants.
     rates = [firm.profit / fsum(plant.cost for plant in firm.plants) for firm in active]
+
+    # The unit cost and capital per unit of the regulating technique, once there is one.
+    reg_unit_cost = None
+    reg_kappa = None
+    if industry.reg is not None:
+        reg_unit_cost = unit_cost(industry.reg.ucs, industry.reg.kappa, p.delta)
+        reg_kappa = industry.reg.kappa
     return {
         "demand": industry.demand,
         "lost": industry.lost,
         "low_price": low_price,
         "reg_price": industry.reg_price,
+        "reg_unit_cost": reg_unit_cost,
+        "reg_kappa": reg_kappa,
         "price_over_reg": price_over_reg,
         "r_new": industry.r_new,
         "war": int(any(firm.cut for firm in firms)),

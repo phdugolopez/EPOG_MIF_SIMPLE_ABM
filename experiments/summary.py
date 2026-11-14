@@ -1,4 +1,5 @@
-"""The run row: one row per run, a function of the period table alone (v4-plan.md, section 8).
+"""The run row: one row per run, a function of the period table alone (v4-plan.md, section 8;
+v5-plan.md, sections 7 and 8; v5-model.md, sections 4 and 5).
 
 U is the label "shaikh" and O the label "okishio" in every population. "End" is t = T, read
 from capacity_next and share_end of the last period. The E0 measures are read on periods
@@ -21,6 +22,7 @@ E0_R_NEW_BAND = (0.6, 2.0)
 E0_LOST_MAX = 0.10
 E0_LINES = ("leader", "price", "crossings", "capacity", "r_new", "lost", "alive")
 INVADED_ABOVE = 0.1
+REVERSION_PAIRS = 3
 
 
 def total(rows: list[dict], key: str) -> float:
@@ -55,6 +57,39 @@ def growth(rows: list[dict], key: str) -> float | None:
         return None
     (t_first, x_first), (t_last, x_last) = points[0], points[-1]
     return log(x_last / x_first) / (t_last - t_first)
+
+
+def least_squares(x: list[float], y: list[float]) -> tuple[float, float] | None:
+    """The slope and the constant of y on x by ordinary least squares; None without spread
+    in x."""
+    mean_x = fsum(x) / len(x)
+    mean_y = fsum(y) / len(y)
+    spread = fsum((value - mean_x) ** 2 for value in x)
+    if spread <= 0.0:
+        return None
+    slope = fsum((a - mean_x) * (b - mean_y) for a, b in zip(x, y)) / spread
+    return slope, mean_y - slope * mean_x
+
+
+def reversion(points: list[tuple[int, float | None]], rbar: float) -> dict:
+    """The reversion of the rate of new plants to the general rate: d_t = a + psi d_(t-1),
+    d = r_new - rbar, on the pairs of consecutive periods with r_new defined in both, and
+    the long-run deviation a / (1 - psi). Undefined with fewer than REVERSION_PAIRS pairs, no
+    spread, or psi of 1 or more (v5-choices.md, reading 8). points: (t, r_new)."""
+    rates = dict(points)
+    # The pairs (t - 1, t) of periods given, both with r_new defined.
+    pairs = [(rates[t - 1] - rbar, rates[t] - rbar) for t in rates
+             if t - 1 in rates and rates[t] is not None and rates[t - 1] is not None]
+    out = {"psi": None, "a": None, "longrun": None}
+    if len(pairs) < REVERSION_PAIRS:
+        return out
+    fit = least_squares([before for before, _ in pairs], [now for _, now in pairs])
+    if fit is None:
+        return out
+    out["psi"], out["a"] = fit
+    if out["psi"] < 1.0:
+        out["longrun"] = out["a"] / (1.0 - out["psi"])
+    return out
 
 
 def outcome(share: float | None) -> str:
@@ -249,6 +284,24 @@ def run_row(rows: list[dict], params, seed: int, mutant: str | None = None) -> d
         row["kept_" + label] = ratio(total(group, "kept"), total(group, "drawn"))
         row["g_ucs_" + label] = growth(group, "ucs")
         row["g_kappa_" + label] = growth(group, "kappa")
+
+    # H7: the price of production of the regulating technique at the end, and the rate it
+    # would earn at the initial price.
+    last = u[-1]
+    row["pop_end"] = last["reg_price"]
+    row["rate_initial_price"] = None
+    if last["reg_kappa"] is not None:
+        row["rate_initial_price"] = ((params.initial_price - last["reg_unit_cost"])
+                                     / last["reg_kappa"])
+
+    # H5b and H6: the hurdle at the time of orders, the rate expected of the technique
+    # ordered, and the rate realised net of the book value written off.
+    for label, group in ((U, u), (O, o)):
+        orders = total(group, "orders")
+        row["hurdle_orders_" + label] = ratio(total(group, "hurdle_orders"), orders)
+        row["expected_rate_" + label] = ratio(total(group, "expected_orders"), orders)
+        net = total(group, "profit") - total(group, "written_off")
+        row["rate_net_" + label] = ratio(net, total(group, "capital"))
 
     # H6: the gap in realised rates between the two labels.
     row["rate_gap"] = None

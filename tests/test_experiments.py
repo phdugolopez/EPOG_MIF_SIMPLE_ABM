@@ -13,7 +13,8 @@ from experiments.harness import columns, number, run_experiment, summarise
 from experiments.populations import ALL, CONTROLS, POPULATIONS, invasion
 from experiments.stats import beyond_drift, disjoint, mean_interval, wilson
 from experiments.summary import (E0_LINES, E0_START, average, crossings, e0_measures, growth,
-                                 outcome, ratio, run_row, takeover, total)
+                                 least_squares, outcome, ratio, reversion, run_row, takeover,
+                                 total)
 from helpers import industry
 from model.model import run
 from parameters import Parameters
@@ -210,7 +211,7 @@ class TestRunRowOfAWholeRun(unittest.TestCase):
         row = self.row
         self.assertEqual(row["entries"], row["entries_shaikh"] + row["entries_okishio"])
         self.assertEqual(row["exits"], row["exits_shaikh"] + row["exits_okishio"])
-        self.assertEqual(row["firms_end"], 6 + row["entries"] - row["exits"])
+        self.assertEqual(row["firms_end"], 30 + row["entries"] - row["exits"])
         by_reason = row["retired_age"] + row["retired_cost"] + row["retired_idle"]
         self.assertAlmostEqual(by_reason, 1.0, places=12)
         self.assertEqual(row["dk_accumulation"], row["dk_ordered"] + row["dk_retired"])
@@ -233,6 +234,89 @@ class TestRunRowOfAWholeRun(unittest.TestCase):
         self.assertAlmostEqual(self.row["e0_lost"], lost, places=12)
         leader = sum(row["leader_cheapest"] for row in u) / 180
         self.assertAlmostEqual(self.row["e0_leader"], leader, places=12)
+
+
+class TestMeasures(unittest.TestCase):
+    """The six measures of v5-model.md, section 4, on a whole run."""
+
+    @classmethod
+    def setUpClass(cls):
+        ind = run(seed=0)
+        cls.rows = ind.rows
+        cls.row = run_row(ind.rows, ind.params, 0)
+
+    def label_rows(self, label):
+        return [row for row in self.rows if row["label"] == label]
+
+    def test_the_price_of_production_at_the_end_and_the_rate_at_the_initial_price(self):
+        last = self.rows[-2]
+        self.assertEqual(self.row["pop_end"], last["reg_price"])
+        expected = (100.0 - last["reg_unit_cost"]) / last["reg_kappa"]
+        self.assertAlmostEqual(self.row["rate_initial_price"], expected, places=12)
+        self.assertAlmostEqual(last["reg_unit_cost"] + 0.16 * last["reg_kappa"],
+                               last["reg_price"], places=9)
+
+    def test_the_rate_net_of_write_offs_by_label(self):
+        for label in ("shaikh", "okishio"):
+            rows = self.label_rows(label)
+            net = sum(row["profit"] - row["written_off"] for row in rows)
+            capital = sum(row["capital"] for row in rows)
+            self.assertAlmostEqual(self.row["rate_net_" + label], net / capital, places=12)
+            self.assertLessEqual(self.row["rate_net_" + label], self.row["rate_" + label])
+
+    def test_the_hurdle_and_the_expected_rate_at_orders(self):
+        for label in ("shaikh", "okishio"):
+            rows = self.label_rows(label)
+            orders = sum(row["orders"] for row in rows)
+            hurdle = sum(row["hurdle_orders"] for row in rows) / orders
+            self.assertAlmostEqual(self.row["hurdle_orders_" + label], hurdle, places=12)
+            expected = sum(row["expected_orders"] for row in rows) / orders
+            self.assertAlmostEqual(self.row["expected_rate_" + label], expected, places=12)
+        self.assertEqual(self.row["hurdle_orders_shaikh"], 0.0)
+        self.assertGreater(self.row["hurdle_orders_okishio"], 0.0)
+
+    def test_the_profit_rate_rule_expects_its_hurdle(self):
+        """It picks the technique with the best rate at its evaluation price, so the rate it
+        expects is its hurdle wherever that hurdle is positive."""
+        self.assertAlmostEqual(self.row["expected_rate_okishio"],
+                               self.row["hurdle_orders_okishio"], places=9)
+
+
+class TestReversion(unittest.TestCase):
+    def test_least_squares_on_a_line(self):
+        slope, constant = least_squares([0.0, 1.0, 2.0, 3.0], [1.0, 3.0, 5.0, 7.0])
+        self.assertAlmostEqual(slope, 2.0, places=12)
+        self.assertAlmostEqual(constant, 1.0, places=12)
+        self.assertIsNone(least_squares([1.0, 1.0], [2.0, 3.0]))
+
+    def test_a_known_autoregression_is_recovered(self):
+        """d_t = 0.002 + 0.5 d_(t-1): psi 0.5, long-run deviation 0.004."""
+        deviation = 0.05
+        points = []
+        for t in range(20, 60):
+            points.append((t, 0.16 + deviation))
+            deviation = 0.002 + 0.5 * deviation
+        found = reversion(points, 0.16)
+        self.assertAlmostEqual(found["psi"], 0.5, places=9)
+        self.assertAlmostEqual(found["a"], 0.002, places=9)
+        self.assertAlmostEqual(found["longrun"], 0.004, places=9)
+
+    def test_only_consecutive_periods_with_r_new_defined_are_paired(self):
+        points = [(20, 0.20), (21, None), (22, 0.18), (23, 0.17), (25, 0.30), (26, 0.165)]
+        self.assertEqual(reversion(points, 0.16)["psi"], None)       # two pairs only
+        points.append((27, 0.1625))
+        found = reversion(points, 0.16)
+        x = [0.02, 0.14, 0.005]                  # periods 22, 25 and 26
+        y = [0.01, 0.005, 0.0025]                # periods 23, 26 and 27
+        slope, constant = least_squares(x, y)
+        self.assertAlmostEqual(found["psi"], slope, places=12)
+        self.assertAlmostEqual(found["a"], constant, places=12)
+
+    def test_no_long_run_deviation_without_reversion(self):
+        points = [(t, 0.16 + 0.01 * 1.1 ** t) for t in range(20, 40)]
+        found = reversion(points, 0.16)
+        self.assertGreaterEqual(found["psi"], 1.0)
+        self.assertIsNone(found["longrun"])
 
 
 class TestOutcome(unittest.TestCase):
@@ -304,7 +388,14 @@ class TestCells(unittest.TestCase):
     def test_the_experiments_have_the_runs_of_section_9_of_the_plan(self):
         counts = {name: runs(experiment) for name, experiment in EXPERIMENTS.items()}
         self.assertEqual(counts, {"E0": 200, "E1": 3000, "E2": 1800, "E3": 1800, "E6": 800,
-                                  "robustness": 3750})
+                                  "E7": 2400, "robustness": 4950})
+
+    def test_e7_is_true_and_none_at_two_biases(self):
+        self.assertEqual(EXPERIMENTS["E7"]["knowledge_none_beta_0.5"]["overrides"],
+                         {"knowledge": "none", "bias": 0.5})
+        self.assertEqual(list(EXPERIMENTS["E7"]),
+                         ["knowledge_true", "knowledge_none", "knowledge_true_beta_0.5",
+                          "knowledge_none_beta_0.5"])
 
     def test_e0_is_the_two_controls_without_and_with_technical_change(self):
         e0 = EXPERIMENTS["E0"]

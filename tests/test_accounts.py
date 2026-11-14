@@ -96,11 +96,12 @@ class TestProduceAndAccount(unittest.TestCase):
         self.assertAlmostEqual(firm.plants[1].profit, -67.5, places=9)
         self.assertAlmostEqual(firm.profit, 72.5, places=9)
 
-    def test_half_of_a_positive_profit_is_paid_out_and_half_joins_the_funds(self):
+    def test_four_tenths_of_a_positive_profit_are_paid_out_and_the_rest_joins_the_funds(self):
+        """v5-model.md, rule S6: a payout of 0.4."""
         ind, firm = self.produce(price=85.0, sales=30.0)
-        self.assertAlmostEqual(tallied(ind, "dividends", firm=firm), 36.25, places=9)
-        self.assertAlmostEqual(firm.funds, 36.25, places=9)
-        self.assertAlmostEqual(firm.cash, (85.0 - 64.25) * 30.0 - 36.25, places=9)
+        self.assertAlmostEqual(tallied(ind, "dividends", firm=firm), 29.0, places=9)
+        self.assertAlmostEqual(firm.funds, 43.5, places=9)
+        self.assertAlmostEqual(firm.cash, (85.0 - 64.25) * 30.0 - 29.0, places=9)
         self.assertAlmostEqual(cash_total(ind), 0.0, places=9)
 
     def test_a_loss_pays_no_dividend_and_lowers_the_funds(self):
@@ -178,6 +179,55 @@ def dispatch_without_overtime(ucs, ages, capacity, quantity, u_max):
     return outputs
 
 
+class TestReserveLevels(unittest.TestCase):
+    """v5-model.md, rule R4 and the option `reserve`: what the depreciation of the period
+    does at step 3. A firm with two plants of C, depreciation 2 x 275 = 550."""
+
+    def produce(self, reserve, r_new, cash=0.0):
+        ind = empty_industry(reserve=reserve)
+        firm = add_firm(ind, plants=2, price=85.0, cash=cash)
+        firm.sales = 30.0
+        ind.r_new = r_new                         # last period's: step 3 sets this one after
+        produce_and_account(ind)
+        return ind, firm
+
+    def test_the_depreciation_of_the_period_is_recorded(self):
+        ind, firm = self.produce("conditional", None)
+        self.assertAlmostEqual(firm.depreciation, 550.0, places=9)
+
+    def test_conditional_keeps_the_depreciation_out_of_the_funds(self):
+        ind, firm = self.produce("conditional", 0.10)
+        self.assertAlmostEqual(firm.funds, 43.5, places=9)
+
+    def test_flow_adds_it_to_the_funds_when_capital_stays_on_last_period_s_rate(self):
+        for r_new in (0.16, 0.30, None):
+            ind, firm = self.produce("flow", r_new)
+            self.assertAlmostEqual(firm.funds, 43.5 + 550.0, places=9)
+            self.assertEqual(tallied(ind, "withdrawn"), 0.0)
+
+    def test_flow_pays_it_out_otherwise(self):
+        cash_after_sales = (85.0 - 64.25) * 30.0 - 29.0
+        ind, firm = self.produce("flow", 0.10, cash=5000.0)
+        self.assertAlmostEqual(firm.funds, 43.5, places=9)
+        self.assertAlmostEqual(tallied(ind, "withdrawn"), 550.0, places=9)
+        self.assertAlmostEqual(firm.cash, 5000.0 + cash_after_sales - 550.0, places=9)
+        self.assertAlmostEqual(cash_total(ind), 0.0, places=9)
+
+    def test_flow_pays_no_more_than_the_cash_of_the_firm(self):
+        ind = empty_industry(reserve="flow")
+        firm = add_firm(ind, plants=2, price=85.0)
+        firm.sales = 0.0
+        ind.r_new = 0.10
+        produce_and_account(ind)
+        self.assertEqual(tallied(ind, "withdrawn"), 0.0)
+        self.assertEqual(firm.cash, 0.0)
+
+    def test_all_funds_adds_it_to_the_funds_whatever_the_rate(self):
+        for r_new in (0.10, 0.30, None):
+            ind, firm = self.produce("all_funds", r_new)
+            self.assertAlmostEqual(firm.funds, 43.5 + 550.0, places=9)
+
+
 class TestNoOvertime(unittest.TestCase):
     def test_u_max_of_one_gives_the_run_without_overtime_row_for_row(self):
         for overrides in ({}, {"rule_okishio": "unit_cost"}, {"tech_change": "none"}):
@@ -199,7 +249,8 @@ class TestNoOvertime(unittest.TestCase):
 
 POPULATIONS = ({}, {"rule_okishio": "unit_cost"}, {"rule_shaikh": "profit_rate"})
 SETTINGS = ({}, {"tech_change": "none"}, {"entry_label": "even"}, {"entry_price": "lowest"},
-            {"scrap_below_cost": False, "scrap_idle": False})
+            {"scrap_below_cost": False, "scrap_idle": False}, {"knowledge": "true"},
+            {"knowledge": "none"}, {"reserve": "flow"}, {"reserve": "all_funds"})
 CELLS = [dict(population, **setting) for population in POPULATIONS for setting in SETTINGS]
 
 
@@ -216,7 +267,8 @@ class TestMoney(unittest.TestCase):
     def test_cash_less_funds_is_the_depreciation_accumulated_on_the_plants(self):
         """Never below it, and equal to it for a firm whose funds were never negative: only
         such a firm can lack the cash for a withdrawal. So funds never exceed cash."""
-        for overrides in CELLS:
+        # The identity holds where the funds hold no depreciation: under `conditional`.
+        for overrides in [cell for cell in CELLS if "reserve" not in cell]:
             ind = industry(seed=2, **overrides)
             negative = set()
             for _ in range(50):

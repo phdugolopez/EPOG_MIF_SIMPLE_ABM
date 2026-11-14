@@ -121,9 +121,46 @@ class TestEntities(unittest.TestCase):
         self.assertIsNot(self.firm().plants, self.firm().plants)
 
 
-class TestInitialIndustry(unittest.TestCase):
+class TestBaseline(unittest.TestCase):
+    """v5-model.md, rule S4: thirty firms, five for each pair (technique, label)."""
+
     def setUp(self):
         self.industry = industry()
+        self.firms = self.industry.firms
+
+    def test_thirty_firms_five_for_each_pair(self):
+        self.assertEqual(len(self.firms), 30)
+        self.assertEqual([firm.id for firm in self.firms], list(range(30)))
+        pairs = [(firm.plants[0].technique.name, firm.label) for firm in self.firms]
+        self.assertEqual(pairs, [(name, label) for name in ("C", "D1", "D2")
+                                 for label in LABELS] * 5)
+        self.assertEqual([len(firm.plants) for firm in self.firms], [6, 6, 6, 6, 7, 7] * 5)
+
+    def test_capacity_demand_and_shares(self):
+        self.assertEqual(sum(firm.capacity for firm in self.firms), 3800.0)
+        self.assertAlmostEqual(self.industry.demand_0, 3373.37, places=2)
+        for firm in self.firms:
+            self.assertAlmostEqual(firm.share, firm.capacity / 3800.0, places=12)
+            self.assertAlmostEqual(firm.util, 340 / 383, places=12)
+        self.assertAlmostEqual(cash_total(self.industry), 0.0, places=6)
+
+    def test_under_flow_and_all_funds_the_initial_cash_is_in_the_funds(self):
+        """v5-choices.md, reading 5: no plant releases anything under these levels."""
+        for reserve in ("flow", "all_funds"):
+            ind = industry(reserve=reserve)
+            self.assertEqual([firm.funds for firm in ind.firms],
+                             [firm.cash for firm in ind.firms])
+        self.assertEqual({firm.funds for firm in self.firms}, {0.0})
+
+    def test_the_payout_is_four_tenths(self):
+        self.assertEqual(self.industry.params.payout, 0.4)
+
+
+class TestInitialIndustry(unittest.TestCase):
+    """The industry of version 4, one firm for each pair."""
+
+    def setUp(self):
+        self.industry = industry(firms_per_pair=1)
         self.firms = self.industry.firms
 
     def test_six_firms_one_per_technique_and_label(self):
@@ -171,10 +208,10 @@ class TestInitialIndustry(unittest.TestCase):
         self.assertEqual(self.industry.tally, [])
 
     def test_controls_change_the_rule_and_keep_the_labels(self):
-        control = industry(rule_okishio="unit_cost")
+        control = industry(rule_okishio="unit_cost", firms_per_pair=1)
         self.assertEqual([firm.label for firm in control.firms], ["shaikh", "okishio"] * 3)
         self.assertEqual({firm.rule for firm in control.firms}, {"unit_cost"})
-        control = industry(rule_shaikh="profit_rate")
+        control = industry(rule_shaikh="profit_rate", firms_per_pair=1)
         self.assertEqual({firm.rule for firm in control.firms}, {"profit_rate"})
 
     def test_two_firms_per_pair_double_firms_and_demand(self):
@@ -185,12 +222,12 @@ class TestInitialIndustry(unittest.TestCase):
         self.assertAlmostEqual(cash_total(double), 0.0, places=9)
 
     def test_plant_size_keeps_normal_outputs_and_utilisation(self):
-        small = industry(plant_size=10.0)
+        small = industry(plant_size=10.0, firms_per_pair=1)
         self.assertEqual([len(firm.plants) for firm in small.firms], [12, 12, 12, 12, 14, 14])
         self.assertAlmostEqual(small.demand_0, self.industry.demand_0, places=9)
 
     def test_plant_life_moves_ages_and_cash(self):
-        short = industry(plant_life=7)
+        short = industry(plant_life=7, firms_per_pair=1)
         for firm in short.firms:
             self.assertLess(max(plant.age for plant in firm.plants), 7)
             expected = sum(plant.cost * plant.age / 7 for plant in firm.plants)
@@ -237,11 +274,11 @@ class TestStreams(unittest.TestCase):
     def test_every_firm_and_the_industry_have_their_own_stream(self):
         ind = industry()
         streams = [tuple(self.draws(firm)) for firm in ind.firms] + [tuple(ind.rng.random(4))]
-        self.assertEqual(len(set(streams)), 7)
+        self.assertEqual(len(set(streams)), 31)
 
     def test_a_stream_is_keyed_by_the_serial_number_not_the_place(self):
         """Firm 3 draws the same numbers among 6 firms and among 12, and wherever it stands."""
-        six, twelve = industry(seed=5), industry(seed=5, firms_per_pair=2)
+        six, twelve = industry(seed=5, firms_per_pair=1), industry(seed=5, firms_per_pair=2)
         twelve.firms.reverse()
         third = next(firm for firm in twelve.firms if firm.id == 3)
         self.assertEqual(self.draws(six.firms[3]), self.draws(third))

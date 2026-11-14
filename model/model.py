@@ -71,8 +71,11 @@ def add_initial_firm(industry: Industry, name: str, label: str, output: float) -
         firm.plants.append(Plant(technique, p.plant_size, cost, book_value, age))
 
     # Its cash is the depreciation accumulated on them: it backs the reserves they release.
+    # Under `flow` and `all_funds` no plant releases anything: that cash is in the funds.
     accumulated = fsum(plant.cost - plant.book_value for plant in firm.plants)
     pay(industry.roe, firm, accumulated)
+    if p.reserve != "conditional":
+        firm.funds += accumulated
 
 
 def run(params: Parameters = Parameters(), seed: int = 0) -> Industry:

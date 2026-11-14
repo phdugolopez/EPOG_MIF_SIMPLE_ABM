@@ -213,6 +213,17 @@ class TestRemovePlant(unittest.TestCase):
             self.assertAlmostEqual(firm.cash, cash, places=9)
             self.assertAlmostEqual(firm.write_offs, 0.7 * COST, places=9)
 
+    def test_under_flow_and_all_funds_a_plant_that_leaves_moves_no_money(self):
+        for reserve in ("flow", "all_funds"):
+            for r_new in (0.10, 0.30, None):
+                ind, firm = self.leave(r_new, age=3, reserve=reserve)
+                self.assertEqual(firm.funds, 0.0)
+                self.assertEqual(firm.cash, 5000.0)
+                self.assertEqual(tallied(ind, "withdrawn"), 0.0)
+                self.assertEqual(tallied(ind, "cap_released"), 0.0)
+                self.assertAlmostEqual(firm.write_offs, 0.7 * COST, places=9)
+                self.assertEqual(tallied(ind, "cap_retired"), 20.0)
+
     def test_the_tally_counts_the_capacity_that_leaves_by_reason(self):
         for reason in ("age", "cost", "idle"):
             ind, firm = self.leave(0.20, reason=reason)
@@ -222,6 +233,12 @@ class TestRemovePlant(unittest.TestCase):
                             for other in ("age", "cost", "idle"))
             self.assertEqual(by_reason, 20.0)
             self.assertEqual(tallied(ind, "cap_retired", label="okishio"), 0.0)
+
+    def test_the_book_value_written_off_is_tallied(self):
+        ind, firm = self.leave(0.20, age=3, reason="idle")
+        self.assertAlmostEqual(tallied(ind, "written_off", firm=firm), 0.7 * COST, places=9)
+        ind, firm = self.leave(0.20, age=10)
+        self.assertEqual(tallied(ind, "written_off", firm=firm), 0.0)
 
     def test_the_tally_is_kept_by_firm(self):
         ind = empty_industry()

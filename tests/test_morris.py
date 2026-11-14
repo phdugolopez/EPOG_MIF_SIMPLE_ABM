@@ -51,7 +51,7 @@ class TestDesign(unittest.TestCase):
         cells = experiment(self.points, 100)
         self.assertEqual(len(cells), 130)
         for cell in list(cells.values())[::7]:
-            self.assertEqual(len(industry(**cell["overrides"]).firms), 6)
+            self.assertEqual(len(industry(**cell["overrides"]).firms), 30)
 
 
 class TestEffects(unittest.TestCase):
