@@ -1,7 +1,7 @@
-"""Morris screening of the default (v4-plan.md, section 9; v4-final-model.md, "Sensitivity
-analysis").
+"""Morris screening of the baseline (v5-model.md, section 7, "Screening"; v5-plan.md,
+section 9).
 
-    python3 -m experiments.morris [--seeds 100] [--jobs 10] [--trajectories 10] [--resume]
+    python3 -m experiments.morris [--seeds 50] [--jobs 10] [--trajectories 10] [--resume]
 
 Twelve parameters move on a grid of four levels along 10 trajectories: 130 points, each run
 as a cell of the harness in the three populations. For every outcome the elementary effect
@@ -10,7 +10,8 @@ range. mu* is the mean of its absolute value over the trajectories, sigma its sp
 large mu* says the parameter matters, a large sigma that its effect depends on the others.
 
 The files are in outputs/morris/: runs.csv and cells.csv of the harness, sample.csv (the
-points) and morris.csv (mu*, its 95 % interval, mu and sigma by parameter and outcome).
+points) and morris.csv (mu*, its 95 % interval, mu and sigma by parameter and outcome). The
+seeds are those of the harness, from 10,000.
 
 The method is written here with numpy, as Morris (1991) gives it: the plan named SALib, which
 is not installed beside this tree.
@@ -28,7 +29,7 @@ from experiments.populations import ALL
 # Name, lowest and highest value. chi moves on a logarithmic scale; the plant life is whole.
 PARAMETERS = (
     ("bias", 0.5, 3.0), ("design_step", 0.02, 0.10), ("draw_prob", 0.1, 0.4),
-    ("price_cut", 0.01, 0.05), ("log2_chi", -2.0, 2.0), ("payout", 0.25, 0.75),
+    ("price_cut", 0.01, 0.05), ("log2_chi", -2.0, 0.0), ("payout", 0.25, 0.75),
     ("plant_life", 7.0, 19.0), ("plant_size", 10.0, 40.0), ("entry_speed", 1.0, 10.0),
     ("mutation", 0.0, 0.05), ("u_max", 1.0, 1.4), ("shortage_step", 0.1, 0.5),
 )
@@ -122,7 +123,7 @@ def outcomes(folder: pathlib.Path, shape: tuple) -> dict:
             for name in OUTCOMES}
 
 
-def main(seeds: int = 100, jobs: int = 1, count: int = 10, resume: bool = False,
+def main(seeds: int = 50, jobs: int = 1, count: int = 10, resume: bool = False,
          folder: pathlib.Path = FOLDER, quiet: bool = False) -> pathlib.Path:
     """Sample, run, and write morris.csv; returns its path."""
     rng = np.random.default_rng(SAMPLE_SEED)
@@ -145,7 +146,7 @@ def main(seeds: int = 100, jobs: int = 1, count: int = 10, resume: bool = False,
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--seeds", type=int, default=100)
+    parser.add_argument("--seeds", type=int, default=50)
     parser.add_argument("--jobs", type=int, default=os.cpu_count())
     parser.add_argument("--trajectories", type=int, default=10)
     parser.add_argument("--resume", action="store_true")

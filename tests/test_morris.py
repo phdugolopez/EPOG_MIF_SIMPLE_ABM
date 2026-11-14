@@ -38,7 +38,7 @@ class TestDesign(unittest.TestCase):
     def test_a_point_gives_the_parameters_of_the_plan(self):
         low, high = overrides(np.zeros(12)), overrides(np.ones(12))
         self.assertEqual((low["bias"], high["bias"]), (0.5, 3.0))
-        self.assertEqual((low["chi"], high["chi"]), (0.25, 4.0))
+        self.assertEqual((low["chi"], high["chi"]), (0.25, 1.0))
         self.assertEqual((low["plant_life"], high["plant_life"]), (7, 19))
         self.assertEqual((low["plant_size"], high["plant_size"]), (10.0, 40.0))
         self.assertEqual((low["u_max"], high["u_max"]), (1.0, 1.4))

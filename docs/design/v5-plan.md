@@ -501,3 +501,16 @@ and counter, `entry_label` = even (share is a robustness check). E0a and E0b on 
 50, 46 and 48, line by line as in section 15.1. The v4 reference still holds, column
 `cap_retired_cost` apart, which is zero throughout v4's tables. 408 tests pass; the model
 code counts 871 lines.
+
+## 17. The runs of stage 6
+
+On the frozen model (`v5-frozen`), `python3 -m experiments.harness <name> --jobs 10` for E1,
+E2, E3, E6, E7 and the robustness checks: 15,350 runs in 14.5 minutes, no error in any cell.
+Everything before the screening ran well under two hours, so the screening ran:
+`python3 -m experiments.morris --jobs 10`, 130 points, 50 seeds, three populations, 19,500
+runs. The read is `docs/results/v5-results.md`; the tables of the read script are copied in
+`docs/results/tables/v5_tables.md` and table 3 in `docs/results/tables/v5_tab3_robustness.md`.
+
+Built in stage 6 and 7 beside what section 2 lists: `experiments/open_rules.py` (the
+retirements of a gate experiment by reason, for step 2 of section 8), `experiments/read_v5.py`,
+figures 3, 5, 7 and 8 and table 3 rewritten for the cells of version 5.
