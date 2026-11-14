@@ -24,8 +24,8 @@ from math import ceil, fsum, isclose, log, nan, sqrt
 
 from experiments.harness import write_csv
 from experiments.populations import POPULATIONS
-from experiments.summary import (E0_CAPACITY_BAND, E0_CROSSINGS_MIN, E0_LEADER_MIN,
-                                 E0_LOST_MAX, E0_PRICE_BAND, E0_R_NEW_BAND, E0_START, run_row)
+from experiments.summary import (GATE_CAPACITY_BAND, GATE_CROSSINGS_MIN, GATE_LOST_MAX,
+                                 GATE_START, GATE_TOLERANCE, run_row)
 from model.model import build
 from model.outputs import KEYS, sum_flows
 from model.scheduler import (STEPS, close_period, enter_and_exit, invest, plant_unit_cost,
@@ -210,20 +210,23 @@ def show(value, digits: int = 3) -> str:
 
 
 def read_out(row: dict, params: Parameters, title: str, prices: list[dict] = ()) -> str:
-    """The text read-out of a run: outcome, final shares, the lines of E0 with their
+    """The text read-out of a run: outcome, final shares, the lines of the gate with their
     thresholds, the two decompositions of the change in the unit-cost label's share, and the
     variability of prices when their rows are given."""
     rbar = params.rbar
+    band = f"{(1 - GATE_TOLERANCE) * rbar:.3f} to {(1 + GATE_TOLERANCE) * rbar:.3f}"
     lines = [
-        ("the lowest-cost firm leads the price", "leader", f"at least {E0_LEADER_MIN}"),
-        ("price over the price of production", "price",
-         f"{E0_PRICE_BAND[0]} to {E0_PRICE_BAND[1]}"),
-        ("times it crosses 1", "crossings", f"at least {E0_CROSSINGS_MIN}"),
-        ("capacity over demand", "capacity", f"{E0_CAPACITY_BAND[0]} to {E0_CAPACITY_BAND[1]}"),
-        ("rate of new plants", "r_new",
-         f"{E0_R_NEW_BAND[0] * rbar:.3f} to {E0_R_NEW_BAND[1] * rbar:.3f}"),
-        ("demand lost", "lost", f"at most {E0_LOST_MAX}"),
-        ("capacity at the last period above 0", "alive", "yes"),
+        ("G1 mean rate of new plants", "g1_r_new", band),
+        ("G2 long-run deviation from rbar", "g2_longrun",
+         f"within {GATE_TOLERANCE * rbar:.3f}"),
+        ("G3 price over the price of production", "g3_price",
+         f"{1 - GATE_TOLERANCE:.1f} to {1 + GATE_TOLERANCE:.1f}"),
+        ("G3 times it crosses 1", "g3_crossings", f"at least {GATE_CROSSINGS_MIN}"),
+        ("G4 industry rate", "g4_rate_industry", "below G1"),
+        ("G5 demand lost", "g5_lost", f"at most {GATE_LOST_MAX}"),
+        ("G5 capacity over demand", "g5_capacity",
+         f"{GATE_CAPACITY_BAND[0]} to {GATE_CAPACITY_BAND[1]}"),
+        ("G6 capacity at the end", "g6_capacity_end", "above 0"),
     ]
     text = [title, "",
             f"Outcome for the unit-cost label: {row['outcome']}",
@@ -237,17 +240,17 @@ def read_out(row: dict, params: Parameters, title: str, prices: list[dict] = ())
             f"Realised rates, unit-cost and profit-rate label: {show(row['rate_shaikh'])} and "
             f"{show(row['rate_okishio'])}",
             "",
-            f"E0, on periods {E0_START} to {params.periods - 1} (a gate only without draws "
-            f"and with one rule):"]
-    for label, line, threshold in lines:
-        passed = row["e0_alive"] if line == "alive" else row[f"e0_{line}_ok"]
-        verdict = "passes" if passed else "fails"
-        text.append(f"  {label:38s} {show(row['e0_' + line]):>7s}   {threshold:16s} {verdict}")
-    text += [f"  every line: {'passes' if row['e0_pass'] else 'fails'}",
-             f"  reported: industry rate {show(row['e0_rate_industry'])}, spread of rates "
-             f"{show(row['e0_rate_spread'])}, capacity over demand between "
-             f"{show(row['e0_capacity_min'], 2)} and {show(row['e0_capacity_max'], 2)}, "
-             f"highest price over the price of production {show(row['e0_price_max'], 2)}",
+            f"The gate, on periods {GATE_START} to {params.periods - 1} (counted with one "
+            f"rule):"]
+    for label, column, threshold in lines:
+        verdict = "holds" if row[column[:2] + "_ok"] else "fails"
+        text.append(f"  {label:38s} {show(row[column]):>8s}   {threshold:16s} {verdict}")
+    text += [f"  every line: {'holds' if row['gate_pass'] else 'fails'}",
+             f"  reported: lowest-cost firm leads the price in {show(row['gate_leader'])} of "
+             f"periods, spread of rates {show(row['g4_spread'])}, capacity over demand "
+             f"between {show(row['gate_capacity_min'], 2)} and "
+             f"{show(row['gate_capacity_max'], 2)}, highest price over the price of "
+             f"production {show(row['gate_price_max'], 2)}",
              "",
              "Change in the capacity share of the unit-cost label, by flow:",
              f"  ordered {show(row['dk_ordered'])}, retired {show(row['dk_retired'])}, entry "
@@ -256,7 +259,7 @@ def read_out(row: dict, params: Parameters, title: str, prices: list[dict] = ())
              f"  through the price {show(row['ds_price'])}, entry and exit "
              f"{show(row['ds_entry_exit'])}, rationing {show(row['ds_rationing'])}"]
     if prices:
-        text += [""] + price_read_out(list(prices), E0_START)
+        text += [""] + price_read_out(list(prices), GATE_START)
     return "\n".join(text) + "\n"
 
 

@@ -34,7 +34,7 @@ PARAMETERS = (
 )
 NAMES = tuple(name for name, _, _ in PARAMETERS)
 LEVELS = 4
-OUTCOMES = ("gap", "cap_share_end", "lost_share", "e0_lines", "rate_gap")
+OUTCOMES = ("gap", "cap_share_end", "lost_share", "gate_lines", "rate_gap", "pop_end")
 SAMPLE_SEED = 0
 FOLDER = pathlib.Path("outputs") / "morris"
 

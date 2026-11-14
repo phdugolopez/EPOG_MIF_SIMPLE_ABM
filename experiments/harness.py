@@ -1,12 +1,13 @@
 """Runs an experiment: cells x populations x seeds, in parallel, one industry per process.
 
-    python3 -m experiments.harness E1 [--seeds 500] [--jobs 10] [--resume] [--keep-periods 0,1]
+    python3 -m experiments.harness E1 [--seeds 500] [--jobs 10] [--resume] [--keep-periods 10000]
 
 outputs/<experiment>/runs.csv is the log, one row a run in the order cell, population, seed
 whatever the number of workers; the rows of a (cell, population) are appended when its last
 seed returns. cells.csv, one row per (cell, population), is rebuilt after each append.
 --resume keeps the complete (cell, population) groups of runs.csv and runs what is missing.
---keep-periods also writes the period table of the seeds named. Standard library only.
+--keep-periods also writes the period table of the seeds named. A cell of n seeds is run on
+seeds SEED_START to SEED_START + n - 1 (v5-plan.md, conventions). Standard library only.
 """
 import argparse
 import csv
@@ -18,7 +19,7 @@ import subprocess
 import time
 from dataclasses import replace
 
-from experiments.cells import EXPERIMENTS
+from experiments.cells import EXPERIMENTS, SEED_START
 from experiments.populations import CONTROLS, POPULATIONS
 from experiments.stats import beyond_drift, mean_interval, wilson
 from experiments.summary import run_row
@@ -186,7 +187,8 @@ def run_experiment(name: str, seeds: int | None = None, jobs: int = 1, resume: b
          "mutant": spec.get("mutant"),
          "periods_file": (str(folder / f"periods_{cell}_{population}_{seed}.csv")
                           if seed in keep_periods else "")}
-        for cell, population, size, spec in todo for seed in range(size)]
+        for cell, population, size, spec in todo
+        for seed in range(SEED_START, SEED_START + size)]
 
     # The rows come back in the order of the tasks; a group is written when it is complete.
     start = time.perf_counter()

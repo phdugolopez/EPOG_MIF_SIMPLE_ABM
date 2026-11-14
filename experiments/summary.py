@@ -2,8 +2,8 @@
 v5-plan.md, sections 7 and 8; v5-model.md, sections 4 and 5).
 
 U is the label "shaikh" and O the label "okishio" in every population. "End" is t = T, read
-from capacity_next and share_end of the last period. The E0 measures are read on periods
-E0_START to the last (v4-final-model.md, "Experiments", E0; v4-choices.md, decisions 3 to 8).
+from capacity_next and share_end of the last period. The lines of the gate are read on
+periods GATE_START to the last (v5-model.md, section 5).
 """
 from math import fsum, isclose, log
 
@@ -11,16 +11,15 @@ U = "shaikh"
 O = "okishio"
 CAPACITY_FLOWS = (("ordered", 1.0), ("retired", -1.0), ("entry", 1.0), ("exit", -1.0))
 
-# E0: the first period read, and the threshold of each line. Analysis constants, outside
-# the model. The band on the rate of new plants is in multiples of the general rate.
-E0_START = 20
-E0_LEADER_MIN = 0.9
-E0_PRICE_BAND = (0.9, 1.2)
-E0_CROSSINGS_MIN = 5
-E0_CAPACITY_BAND = (0.9, 1.2)
-E0_R_NEW_BAND = (0.6, 2.0)
-E0_LOST_MAX = 0.10
-E0_LINES = ("leader", "price", "crossings", "capacity", "r_new", "lost", "alive")
+# The gate (v5-model.md, section 5): the first period read, the tolerance on r_new and on
+# the price, and the thresholds of each line. Analysis constants, outside the model, set by
+# the group on 14 November.
+GATE_START = 20
+GATE_TOLERANCE = 0.10
+GATE_CROSSINGS_MIN = 5
+GATE_LOST_MAX = 0.10
+GATE_CAPACITY_BAND = (0.9, 1.2)
+GATE_LINES = ("g1", "g2", "g3", "g4", "g5", "g6")
 INVADED_ABOVE = 0.1
 REVERSION_PAIRS = 3
 
@@ -149,51 +148,76 @@ def crossings(ratios: list[float | None]) -> int:
     return sum(before != now for before, now in zip(sides, sides[1:]))
 
 
-def within(value: float | None, band: tuple[float, float], scale: float = 1.0) -> bool:
+def within(value: float | None, band: tuple[float, float]) -> bool:
     """Whether a measure is defined and inside a band, its two ends included."""
-    return value is not None and band[0] * scale <= value <= band[1] * scale
+    return value is not None and band[0] <= value <= band[1]
 
 
-def e0_measures(u: list[dict], o: list[dict], rbar: float, capacity_end: float) -> dict:
-    """The measures of E0 on periods E0_START to the last, the verdict of each line and of
-    the seed. The industry columns are the same on both rows: they are read on U's."""
-    window = [(a, b) for a, b in zip(u, o) if a["t"] >= E0_START]
+def near(value: float | None, target: float, tolerance: float) -> bool:
+    """Whether a measure is defined and within a share `tolerance` of a target, the bound
+    included."""
+    return value is not None and abs(value - target) <= tolerance * abs(target)
+
+
+def gate_measures(u: list[dict], o: list[dict], rbar: float, capacity_end: float) -> dict:
+    """The six lines of the gate on periods GATE_START to the last, whether each holds, and
+    what is reported beside them (v5-model.md, section 5; v5-plan.md, section 8). The
+    industry columns are the same on both rows: they are read on U's."""
+    window = [(a, b) for a, b in zip(u, o) if a["t"] >= GATE_START]
     rows = [a for a, _ in window]
-    both = [row for pair in window for row in pair]
-    capacity = [ratio(a["capacity"] + b["capacity"], a["demand"]) for a, b in window]
+
+    # G1 and G2: the rate of new plants, its mean and its reversion to the general rate.
+    r_new = average(rows, "r_new")
+    reverts = reversion([(row["t"], row["r_new"]) for row in rows], rbar)
+
+    # G3: the price over the price of production of the regulating technique.
     prices = [row["price_over_reg"] for row in rows]
+
+    # G4: the industry rate of each period, and the spread of the rates of the firms.
+    rates = [ratio(a["profit"] + b["profit"], a["capital"] + b["capital"]) for a, b in window]
+    # The periods with at least one firm in operation.
     spreads = [row["rate_high"] - row["rate_low"] for row in rows
                if row["rate_high"] is not None]
-    measures = {
-        "leader": average(rows, "leader_cheapest"),
-        "price": mean(prices),
-        "crossings": crossings(prices),
-        "capacity": mean(capacity),
-        "r_new": average(rows, "r_new"),
-        "lost": ratio(total(rows, "lost"), total(rows, "demand")),
-        "alive": capacity_end > 0.0,
+
+    # G5: demand lost, and capacity in operation over demand.
+    capacity = [ratio(a["capacity"] + b["capacity"], a["demand"]) for a, b in window]
+
+    columns = {
+        "g1_r_new": r_new,
+        "g2_psi": reverts["psi"],
+        "g2_a": reverts["a"],
+        "g2_longrun": reverts["longrun"],
+        "g3_price": mean(prices),
+        "g3_crossings": crossings(prices),
+        "g4_rate_industry": mean(rates),
+        "g4_spread": mean(spreads),
+        "g5_lost": ratio(total(rows, "lost"), total(rows, "demand")),
+        "g5_capacity": mean(capacity),
+        "g6_capacity_end": capacity_end,
     }
-    passed = {
-        "leader": measures["leader"] is not None and measures["leader"] >= E0_LEADER_MIN,
-        "price": within(measures["price"], E0_PRICE_BAND),
-        "crossings": measures["crossings"] >= E0_CROSSINGS_MIN,
-        "capacity": within(measures["capacity"], E0_CAPACITY_BAND),
-        "r_new": within(measures["r_new"], E0_R_NEW_BAND, rbar),
-        "lost": measures["lost"] is not None and measures["lost"] <= E0_LOST_MAX,
-        "alive": measures["alive"],
-    }
-    columns = {"e0_" + line: measures[line] for line in E0_LINES}
-    columns.update({f"e0_{line}_ok": passed[line] for line in E0_LINES if line != "alive"})
-    columns["e0_pass"] = all(passed.values())
-    columns["e0_lines"] = sum(passed.values()) / len(E0_LINES)
-    columns["e0_rate_industry"] = ratio(total(both, "profit"), total(both, "capital"))
-    columns["e0_rate_spread"] = mean(spreads)
-    columns["e0_capacity_min"] = min((value for value in capacity if value is not None),
-                                     default=None)
-    columns["e0_capacity_max"] = max((value for value in capacity if value is not None),
-                                     default=None)
-    columns["e0_price_max"] = max((value for value in prices if value is not None),
-                                  default=None)
+    columns["g1_ok"] = near(r_new, rbar, GATE_TOLERANCE)
+    columns["g2_ok"] = (reverts["longrun"] is not None
+                        and abs(reverts["longrun"]) <= GATE_TOLERANCE * rbar)
+    columns["g3_ok"] = (near(columns["g3_price"], 1.0, GATE_TOLERANCE)
+                        and columns["g3_crossings"] >= GATE_CROSSINGS_MIN)
+    columns["g4_ok"] = (columns["g4_rate_industry"] is not None and r_new is not None
+                        and columns["g4_rate_industry"] < r_new
+                        and columns["g4_spread"] is not None and columns["g4_spread"] > 0.0)
+    columns["g5_ok"] = (columns["g5_lost"] is not None and columns["g5_lost"] <= GATE_LOST_MAX
+                        and within(columns["g5_capacity"], GATE_CAPACITY_BAND))
+    columns["g6_ok"] = capacity_end > 0.0
+    held = [columns[line + "_ok"] for line in GATE_LINES]
+    columns["gate_pass"] = all(held)
+    columns["gate_lines"] = sum(held) / len(GATE_LINES)
+
+    # Reported, not counted.
+    columns["gate_leader"] = average(rows, "leader_cheapest")
+    columns["gate_capacity_min"] = min((value for value in capacity if value is not None),
+                                       default=None)
+    columns["gate_capacity_max"] = max((value for value in capacity if value is not None),
+                                       default=None)
+    columns["gate_price_max"] = max((value for value in prices if value is not None),
+                                    default=None)
     return columns
 
 
@@ -211,8 +235,8 @@ def industry_techniques(u: list[dict], o: list[dict]) -> list[dict]:
 
 def run_row(rows: list[dict], params, seed: int, mutant: str | None = None) -> dict:
     """One row for the run: outcome, takeover, the two decompositions, what the mechanisms
-    show, the measures of the Marx bias and the measures of E0. mutant is the label of the
-    single invader in E6, None elsewhere."""
+    show, the measures of the Marx bias, the six measures and the gate. mutant is the label of
+    the single invader in E6, None elsewhere."""
     u = [row for row in rows if row["label"] == U]
     o = [row for row in rows if row["label"] == O]
     capacity_end = u[-1]["capacity_next"] + o[-1]["capacity_next"]
@@ -308,7 +332,7 @@ def run_row(rows: list[dict], params, seed: int, mutant: str | None = None) -> d
     if row["rate_" + U] is not None and row["rate_" + O] is not None:
         row["rate_gap"] = row["rate_" + U] - row["rate_" + O]
 
-    row.update(e0_measures(u, o, params.rbar, capacity_end))
+    row.update(gate_measures(u, o, params.rbar, capacity_end))
 
     # E6: the final capacity share of the label of the single invader.
     row["mutant_share_end"] = None

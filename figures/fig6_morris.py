@@ -18,8 +18,10 @@ from figures import style
 
 TITLES = {"gap": "Share won less the\ncontrols' mean",
           "cap_share_end": "Final capacity share\nof the unit-cost label",
-          "lost_share": "Share of\ndemand lost", "e0_lines": "Share of E0's\nlines that hold",
-          "rate_gap": "Gap in realised rates,\nunit-cost less profit-rate"}
+          "lost_share": "Share of\ndemand lost",
+          "gate_lines": "Share of the gate's\nlines that hold",
+          "rate_gap": "Gap in realised rates,\nunit-cost less profit-rate",
+          "pop_end": "Price of production\nat the end"}
 WORDS = {"bias": "bias β", "design_step": "design step A", "draw_prob": "draw probability π",
          "price_cut": "price cut c", "log2_chi": "selection χ (log)", "payout": "payout d",
          "plant_life": "plant life T", "plant_size": "plant size S",

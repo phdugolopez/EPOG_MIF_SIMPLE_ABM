@@ -200,7 +200,7 @@ class TestFiles(unittest.TestCase):
         self.assertEqual(list(prices[0]), list(PRICE_COLUMNS))
         self.assertEqual(len(prices), 30)
         text = (folder / "run.txt").read_text()
-        for phrase in ("Outcome for the unit-cost label", "E0, on periods 20 to 29",
+        for phrase in ("Outcome for the unit-cost label", "The gate, on periods 20 to 29",
                        "every line:", "through the price",
                        "Variability of prices, periods 20 to 29"):
             self.assertIn(phrase, text)

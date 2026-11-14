@@ -7,14 +7,14 @@ import tempfile
 import unittest
 from dataclasses import replace
 
-from experiments.cells import EXPERIMENTS, cells, runs
-from experiments.e0_gate import gate, read_cells, report, verdicts
+from experiments.cells import EXPERIMENTS, SEED_START, cells, runs
+from experiments.gate import gate, read_cells, report, verdicts
 from experiments.harness import columns, number, run_experiment, summarise
 from experiments.populations import ALL, CONTROLS, POPULATIONS, invasion
 from experiments.stats import beyond_drift, disjoint, mean_interval, wilson
-from experiments.summary import (E0_LINES, E0_START, average, crossings, e0_measures, growth,
-                                 least_squares, outcome, ratio, reversion, run_row, takeover,
-                                 total)
+from experiments.summary import (GATE_LINES, GATE_START, average, crossings, gate_measures,
+                                 growth, least_squares, outcome, ratio, reversion, run_row,
+                                 takeover, total)
 from helpers import industry
 from model.model import run
 from parameters import Parameters
@@ -34,16 +34,17 @@ RBAR = 0.16
 
 def table(periods: int = 60, **columns) -> tuple[list[dict], list[dict]]:
     """A period table made by hand, as the rows of the two labels. It passes every line of
-    E0: the price crosses the price of production every third period. A column given as a
-    function of t replaces the default from E0_START on."""
+    the gate: the price crosses the price of production every third period and the rate of
+    new plants is 0.15 and 0.17 in turn, so that psi = -1 and the long-run deviation is 0. A
+    column given as a function of t replaces the default from GATE_START on."""
     u, o = [], []
     for t in range(periods):
         row = {
             "t": t, "leader_cheapest": 1, "price_over_reg": 1.05 if t % 6 < 3 else 0.95,
-            "capacity": 50.0, "demand": 95.0, "r_new": 0.16, "lost": 1.0,
+            "capacity": 50.0, "demand": 95.0, "r_new": 0.17 if t % 2 else 0.15, "lost": 1.0,
             "rate_high": 0.20, "rate_low": 0.10, "profit": 13.0, "capital": 100.0,
         }
-        if t >= E0_START:
+        if t >= GATE_START:
             row.update({name: value(t) for name, value in columns.items()})
         u.append(row)
         o.append(dict(row))
@@ -51,7 +52,12 @@ def table(periods: int = 60, **columns) -> tuple[list[dict], list[dict]]:
 
 
 def measures(periods: int = 60, rbar: float = RBAR, capacity_end: float = 100.0, **columns):
-    return e0_measures(*table(periods, **columns), rbar, capacity_end)
+    return gate_measures(*table(periods, **columns), rbar, capacity_end)
+
+
+def failing(gate: dict) -> list[str]:
+    """The lines of the gate that do not hold."""
+    return [line for line in GATE_LINES if not gate[line + "_ok"]]
 
 
 class TestCrossings(unittest.TestCase):
@@ -69,86 +75,73 @@ class TestCrossings(unittest.TestCase):
         self.assertEqual(crossings([0.9, 1.0, 0.9]), 0)
 
 
-class TestE0Measures(unittest.TestCase):
+class TestGateMeasures(unittest.TestCase):
     def test_the_measures_of_the_table_made_by_hand(self):
-        e0 = measures()
-        self.assertEqual(e0["e0_leader"], 1.0)
-        self.assertAlmostEqual(e0["e0_price"], 1.0, places=2)
-        self.assertEqual(e0["e0_crossings"], 13)
-        self.assertAlmostEqual(e0["e0_capacity"], 100.0 / 95.0, places=12)
-        self.assertAlmostEqual(e0["e0_r_new"], 0.16, places=12)
-        self.assertAlmostEqual(e0["e0_lost"], 1.0 / 95.0, places=12)
-        self.assertTrue(e0["e0_alive"])
-        self.assertTrue(e0["e0_pass"])
-        self.assertEqual(e0["e0_lines"], 1.0)
+        gate = measures()
+        self.assertAlmostEqual(gate["g1_r_new"], 0.16, places=12)
+        self.assertAlmostEqual(gate["g2_psi"], -1.0, places=9)
+        self.assertAlmostEqual(gate["g2_longrun"], 0.0, places=9)
+        self.assertAlmostEqual(gate["g3_price"], 1.0, places=2)
+        self.assertEqual(gate["g3_crossings"], 13)
+        self.assertAlmostEqual(gate["g4_rate_industry"], 0.13, places=12)
+        self.assertAlmostEqual(gate["g4_spread"], 0.10, places=12)
+        self.assertAlmostEqual(gate["g5_lost"], 1.0 / 95.0, places=12)
+        self.assertAlmostEqual(gate["g5_capacity"], 100.0 / 95.0, places=12)
+        self.assertEqual(gate["g6_capacity_end"], 100.0)
+        self.assertEqual(failing(gate), [])
+        self.assertTrue(gate["gate_pass"])
+        self.assertEqual(gate["gate_lines"], 1.0)
 
     def test_what_is_reported_beside_the_lines(self):
-        e0 = measures()
-        self.assertAlmostEqual(e0["e0_rate_industry"], 0.13, places=12)
-        self.assertAlmostEqual(e0["e0_rate_spread"], 0.10, places=12)
-        self.assertAlmostEqual(e0["e0_capacity_min"], 100.0 / 95.0, places=12)
-        self.assertAlmostEqual(e0["e0_capacity_max"], 100.0 / 95.0, places=12)
-        self.assertEqual(e0["e0_price_max"], 1.05)
+        gate = measures()
+        self.assertEqual(gate["gate_leader"], 1.0)
+        self.assertAlmostEqual(gate["gate_capacity_min"], 100.0 / 95.0, places=12)
+        self.assertAlmostEqual(gate["gate_capacity_max"], 100.0 / 95.0, places=12)
+        self.assertEqual(gate["gate_price_max"], 1.05)
 
     def test_periods_before_20_are_not_read(self):
         u, o = table()
-        for row in u[:E0_START] + o[:E0_START]:
+        for row in u[:GATE_START] + o[:GATE_START]:
             row.update(leader_cheapest=0, price_over_reg=3.0, capacity=5.0, r_new=0.9,
                        lost=90.0, profit=90.0)
-        self.assertEqual(e0_measures(u, o, RBAR, 100.0), measures())
+        self.assertEqual(gate_measures(u, o, RBAR, 100.0), measures())
 
     def test_a_run_shorter_than_20_periods_has_no_measure_and_does_not_pass(self):
-        e0 = measures(periods=15)
-        self.assertIsNone(e0["e0_price"])
-        self.assertIsNone(e0["e0_capacity"])
-        self.assertFalse(e0["e0_pass"])
+        gate = measures(periods=15)
+        self.assertIsNone(gate["g3_price"])
+        self.assertIsNone(gate["g2_psi"])
+        self.assertFalse(gate["gate_pass"])
 
     def test_a_seed_passes_only_with_every_line(self):
-        failing = {
-            "leader": {"leader_cheapest": lambda t: int(t % 5 > 0)},          # 0.8 of periods
-            "price": {"price_over_reg": lambda t: 1.6 if t % 6 < 3 else 0.95},   # mean 1.275
-            "crossings": {"price_over_reg": lambda t: 1.05 if t < 40 else 0.95},
-            "capacity": {"capacity": lambda t: 60.0},                          # 1.26 of demand
-            "r_new": {"r_new": lambda t: 0.40},
-            "lost": {"lost": lambda t: 12.0},                                  # 0.126 of demand
+        cases = {
+            ("g1", "g2"): {"r_new": lambda t: 0.20 if t % 2 else 0.18},
+            ("g2",): {"r_new": lambda t: 0.16 + 0.0005 * (t - 39.5)},          # psi = 1
+            ("g3",): {"price_over_reg": lambda t: 1.6 if t % 6 < 3 else 0.95},  # mean 1.275
+            ("g4",): {"profit": lambda t: 20.0},                                # rate 0.20
+            ("g5",): {"capacity": lambda t: 60.0},                              # 1.26 of demand
         }
-        for line, columns in failing.items():
-            e0 = measures(**columns)
-            verdicts = {name: e0[f"e0_{name}_ok"] for name in E0_LINES if name != "alive"}
-            self.assertEqual([name for name, ok in verdicts.items() if not ok], [line])
-            self.assertFalse(e0["e0_pass"], line)
-            self.assertAlmostEqual(e0["e0_lines"], 6 / 7, places=12)
-        dead = measures(capacity_end=0.0)
-        self.assertFalse(dead["e0_alive"])
-        self.assertFalse(dead["e0_pass"])
-        self.assertAlmostEqual(dead["e0_lines"], 6 / 7, places=12)
+        for lines, columns in cases.items():
+            gate = measures(**columns)
+            self.assertEqual(failing(gate), list(lines), lines)
+            self.assertFalse(gate["gate_pass"], lines)
+        self.assertEqual(failing(measures(capacity_end=0.0)), ["g6"])
 
-    def test_the_ends_of_a_band_pass(self):
-        self.assertTrue(measures(capacity=lambda t: 0.6 * 95.0)["e0_capacity_ok"])
-        self.assertFalse(measures(capacity=lambda t: 0.44 * 95.0)["e0_capacity_ok"])
-        self.assertTrue(measures(lost=lambda t: 9.5)["e0_lost_ok"])
-        self.assertFalse(measures(lost=lambda t: 9.6)["e0_lost_ok"])
-        self.assertTrue(measures(leader_cheapest=lambda t: int(t % 10 > 0))["e0_leader_ok"])
+    def test_each_part_of_a_line_counts(self):
+        self.assertEqual(failing(measures(price_over_reg=lambda t: 1.05 if t < 40 else 0.95)),
+                         ["g3"])                                           # one crossing
+        self.assertEqual(failing(measures(rate_high=lambda t: 0.10)), ["g4"])  # no spread
+        self.assertEqual(failing(measures(lost=lambda t: 12.0)), ["g5"])       # 0.126 lost
+        self.assertEqual(failing(measures(capacity=lambda t: 0.44 * 95.0)), ["g5"])
 
-    def test_the_line_on_the_rate_reads_r_new_not_the_industry_rate(self):
-        """An industry rate of 0.03, far below the band, does not fail the line; a rate of
-        new plants outside the band does, whatever the industry rate."""
-        self.assertTrue(measures(profit=lambda t: 3.0)["e0_r_new_ok"])
-        self.assertTrue(measures(profit=lambda t: 3.0)["e0_pass"])
-        self.assertFalse(measures(r_new=lambda t: 0.09)["e0_r_new_ok"])
-        self.assertTrue(measures(r_new=lambda t: 0.10)["e0_r_new_ok"])
-        self.assertTrue(measures(r_new=lambda t: 0.32)["e0_r_new_ok"])
-        self.assertFalse(measures(r_new=lambda t: 0.33)["e0_r_new_ok"])
+    def test_the_ends_of_a_band_hold(self):
+        self.assertEqual(failing(measures(lost=lambda t: 9.5)), [])
+        self.assertEqual(failing(measures(capacity=lambda t: 0.45 * 95.0)), [])
+        self.assertEqual(failing(measures(capacity=lambda t: 0.6 * 95.0)), [])
 
-    def test_the_band_on_the_rate_follows_the_general_rate(self):
-        self.assertFalse(measures(rbar=0.05)["e0_r_new_ok"])
-        self.assertTrue(measures(rbar=0.05, r_new=lambda t: 0.06)["e0_r_new_ok"])
-        self.assertTrue(measures(rbar=0.10)["e0_r_new_ok"])
-
-    def test_r_new_is_averaged_over_the_periods_in_which_it_is_defined(self):
-        e0 = measures(r_new=lambda t: None if t % 2 else 0.20)
-        self.assertAlmostEqual(e0["e0_r_new"], 0.20, places=12)
-        self.assertFalse(measures(r_new=lambda t: None)["e0_r_new_ok"])
+    def test_g1_reads_r_new_over_the_periods_in_which_it_is_defined(self):
+        gate = measures(r_new=lambda t: None if t % 4 == 1 else (0.17 if t % 2 else 0.15))
+        self.assertAlmostEqual(gate["g1_r_new"], (0.17 * 10 + 0.15 * 20) / 30, places=12)
+        self.assertFalse(measures(r_new=lambda t: None)["gate_pass"])
 
 
 class TestRunRow(unittest.TestCase):
@@ -157,11 +150,13 @@ class TestRunRow(unittest.TestCase):
         self.rows = run(self.params, seed=1).rows
         self.row = run_row(self.rows, self.params, seed=1)
 
-    def test_the_run_row_has_the_columns_of_e0(self):
-        for line in E0_LINES:
-            self.assertIn("e0_" + line, self.row)
-        for column in ("e0_pass", "e0_lines", "e0_rate_industry", "e0_rate_spread",
-                       "e0_capacity_min", "e0_capacity_max", "e0_price_max"):
+    def test_the_run_row_has_the_columns_of_the_gate(self):
+        for line in GATE_LINES:
+            self.assertIn(line + "_ok", self.row)
+        for column in ("g1_r_new", "g2_psi", "g2_a", "g2_longrun", "g3_price", "g3_crossings",
+                       "g4_rate_industry", "g4_spread", "g5_lost", "g5_capacity",
+                       "g6_capacity_end", "gate_pass", "gate_lines", "gate_leader",
+                       "gate_capacity_min", "gate_capacity_max", "gate_price_max"):
             self.assertIn(column, self.row)
 
     def test_overtime_share_is_output_above_normal_capacity_over_output(self):
@@ -216,7 +211,7 @@ class TestRunRowOfAWholeRun(unittest.TestCase):
         self.assertAlmostEqual(by_reason, 1.0, places=12)
         self.assertEqual(row["dk_accumulation"], row["dk_ordered"] + row["dk_retired"])
         for key in ("open_share", "war_freq", "leader_cheapest", "lost_share",
-                    "overtime_share", "e0_lines", "kept_shaikh", "kept_okishio"):
+                    "overtime_share", "gate_lines", "kept_shaikh", "kept_okishio"):
             self.assertTrue(0.0 <= row[key] <= 1.0, key)
 
     def test_the_unit_cost_label_never_orders_a_dearer_technique(self):
@@ -224,16 +219,19 @@ class TestRunRowOfAWholeRun(unittest.TestCase):
         self.assertEqual(self.row["hurdle_shaikh"], 0.0)
         self.assertGreater(self.row["hurdle_okishio"], 0.0)
 
-    def test_the_measures_of_e0_are_those_of_the_period_table_from_period_20(self):
-        u = [row for row in self.rows if row["label"] == "shaikh" and row["t"] >= E0_START]
-        o = [row for row in self.rows if row["label"] == "okishio" and row["t"] >= E0_START]
+    def test_the_gate_is_read_on_the_period_table_from_period_20(self):
+        u = [row for row in self.rows if row["label"] == "shaikh" and row["t"] >= GATE_START]
+        o = [row for row in self.rows if row["label"] == "okishio" and row["t"] >= GATE_START]
         capacity = [(a["capacity"] + b["capacity"]) / a["demand"] for a, b in zip(u, o)]
-        self.assertAlmostEqual(self.row["e0_capacity"], sum(capacity) / 180, places=12)
-        self.assertEqual(self.row["e0_capacity_min"], min(capacity))
+        self.assertAlmostEqual(self.row["g5_capacity"], sum(capacity) / 180, places=12)
+        self.assertEqual(self.row["gate_capacity_min"], min(capacity))
         lost = sum(row["lost"] for row in u) / sum(row["demand"] for row in u)
-        self.assertAlmostEqual(self.row["e0_lost"], lost, places=12)
+        self.assertAlmostEqual(self.row["g5_lost"], lost, places=12)
+        rates = [(a["profit"] + b["profit"]) / (a["capital"] + b["capital"])
+                 for a, b in zip(u, o)]
+        self.assertAlmostEqual(self.row["g4_rate_industry"], sum(rates) / 180, places=12)
         leader = sum(row["leader_cheapest"] for row in u) / 180
-        self.assertAlmostEqual(self.row["e0_leader"], leader, places=12)
+        self.assertAlmostEqual(self.row["gate_leader"], leader, places=12)
 
 
 class TestMeasures(unittest.TestCase):
@@ -493,9 +491,9 @@ class TestSummarise(unittest.TestCase):
     def test_the_mean_of_a_column_of_true_and_false_is_the_share_of_seeds(self):
         rows = self.rows("all_unit_cost", [("win", 0.6)] * 4)
         for row, passed in zip(rows, ("True", "True", "True", "False")):
-            row["e0_pass"] = passed
+            row["gate_pass"] = passed
         cell, = summarise(rows, columns())
-        self.assertEqual(cell["e0_pass"], 0.75)
+        self.assertEqual(cell["gate_pass"], 0.75)
 
     def test_a_cell_of_a_file_is_read_as_a_number_or_nothing(self):
         self.assertEqual([number(value) for value in ("0.5", "", None, "True", False, "win", 3)],
@@ -519,7 +517,7 @@ class TestHarness(unittest.TestCase):
         self.assertEqual(len(rows), 2 * 3 * 4)
         order = [(row["cell"], row["population"], int(row["seed"])) for row in rows]
         expected = [(cell, population, seed) for cell in SMALL["T"] for population in ALL
-                    for seed in range(4)]
+                    for seed in range(SEED_START, SEED_START + 4)]
         self.assertEqual(order, expected)
         self.assertTrue(all(row["error"] == "" for row in rows))
 
@@ -532,10 +530,10 @@ class TestHarness(unittest.TestCase):
     def test_a_run_of_the_harness_is_the_run_of_the_model(self):
         row = read(self.base / "one")[0]
         params = replace(Parameters(), periods=25)
-        expected = run_row(run(params, 0).rows, params, 0)
+        expected = run_row(run(params, SEED_START).rows, params, SEED_START)
         self.assertEqual(row["outcome"], expected["outcome"])
         self.assertEqual(float(row["capacity_end"]), expected["capacity_end"])
-        self.assertEqual(row["e0_pass"], str(expected["e0_pass"]))
+        self.assertEqual(row["gate_pass"], str(expected["gate_pass"]))
         self.assertEqual(row["overrides"], '{"periods": 25}')
 
     def test_cells_csv_has_one_row_per_cell_and_population(self):
@@ -572,9 +570,10 @@ class TestHarness(unittest.TestCase):
     def test_the_period_table_of_a_named_seed_is_kept(self):
         folder = self.base / "kept"
         small = {"T": cells({"short": {"periods": 25}}, ("mixed",), 2)}
-        run_experiment("T", folder=folder, keep_periods=(1,), experiments=small, quiet=True)
-        self.assertEqual(len(read(folder, "periods_short_mixed_1.csv")), 50)
-        self.assertFalse((folder / "periods_short_mixed_0.csv").exists())
+        run_experiment("T", folder=folder, keep_periods=(SEED_START + 1,), experiments=small,
+                       quiet=True)
+        self.assertEqual(len(read(folder, f"periods_short_mixed_{SEED_START + 1}.csv")), 50)
+        self.assertFalse((folder / f"periods_short_mixed_{SEED_START}.csv").exists())
 
     def test_a_run_that_fails_is_reported_and_the_experiment_goes_on(self):
         folder = self.base / "failing"
@@ -590,13 +589,13 @@ class TestHarness(unittest.TestCase):
         self.assertEqual([cell["n_error"] for cell in found], ["2", "2", "0"])
 
 
-class TestGate(unittest.TestCase):
+class TestGateScript(unittest.TestCase):
     def cells_file(self, shares: dict) -> pathlib.Path:
-        """A cells.csv made by hand: for each cell, the share of seeds that pass E0 in the
-        two controls, of 50 seeds; the line on capacity is the one that fails."""
+        """A cells.csv made by hand: for each cell, the share of seeds that pass the gate in
+        the two controls, of 50 seeds; G5 is the line that fails."""
         folder = pathlib.Path(self.directory.name)
-        names = (["cell", "population", "n_seeds", "n_error", "e0_pass", "e0_alive"]
-                 + [f"e0_{line}_ok" for line in E0_LINES if line != "alive"])
+        names = (["cell", "population", "n_seeds", "n_error", "gate_pass"]
+                 + [line + "_ok" for line in GATE_LINES])
         with open(folder / "cells.csv", "w", newline="") as file:
             writer = csv.DictWriter(file, fieldnames=names)
             writer.writeheader()
@@ -604,10 +603,10 @@ class TestGate(unittest.TestCase):
                 for population, share in zip(CONTROLS, pair):
                     row = dict.fromkeys(names, 1.0)
                     row.update(cell=cell, population=population, n_seeds=50, n_error=0,
-                               e0_pass=share, e0_capacity_ok=share)
+                               gate_pass=share, g5_ok=share)
                     writer.writerow(row)
                 writer.writerow({"cell": cell, "population": "mixed", "n_seeds": 50,
-                                 "n_error": 0, "e0_pass": 0.0})
+                                 "n_error": 0, "gate_pass": 0.0})
         return folder
 
     def setUp(self):
@@ -617,43 +616,36 @@ class TestGate(unittest.TestCase):
     def read(self, shares):
         return verdicts(read_cells(self.cells_file(shares)))
 
-    def test_e0_holds_when_nine_seeds_of_ten_pass_in_both_populations(self):
-        found = self.read({"no_draws_cost_edge": (1.0, 0.98), "no_draws_normal_price": (0.9, 0.9),
-                           "no_draws_universal": (0.92, 0.86), "no_draws_systematic": (0.0, 0.0)})
-        self.assertEqual([verdict["holds"] for verdict in found], [True, True, False, False])
-        self.assertEqual([verdict["passed"] for verdict in found],
-                         [[50, 49], [45, 45], [46, 43], [0, 0]])
+    def test_a_cell_holds_when_nine_seeds_of_ten_pass_in_both_populations(self):
+        found = self.read({"E0a": (1.0, 0.98), "E0b": (0.9, 0.9), "other": (0.92, 0.86)})
+        self.assertEqual([verdict["holds"] for verdict in found], [True, True, False])
+        self.assertEqual([verdict["counts"]["gate"] for verdict in found],
+                         [[50, 49], [45, 45], [46, 43]])
+        self.assertEqual(found[2]["counts"]["g5"], [46, 43])
+        self.assertEqual(found[2]["counts"]["g1"], [50, 50])
 
-    def test_the_weakest_line_is_named_with_its_two_shares(self):
-        found = self.read({"no_draws_cost_edge": (1.0, 0.98), "no_draws_normal_price": (1.0, 1.0)})
-        self.assertEqual((found[0]["weakest"], found[0]["weakest_shares"]),
-                         ("capacity", [1.0, 0.98]))
-        self.assertIsNone(found[1]["weakest"])
-        text = report(found)
-        self.assertIn("50 of 50 and 49 of 50", text)
-        self.assertIn("weakest line: capacity (1.00 and 0.98 of seeds)", text)
-        self.assertIn("every line passes in every seed", text)
+    def test_the_report_gives_the_counts_line_by_line(self):
+        text = report(self.read({"E0a": (1.0, 0.98)}))
+        self.assertIn("G5 demand served, capacity follows", text)
+        self.assertIn("  50   49", text)
+        self.assertIn("E0a holds", text)
 
-    def test_the_gate_is_on_the_default_price_rule(self):
-        self.assertTrue(gate(self.read({"no_draws_cost_edge": (1.0, 0.98),
-                                        "no_draws_systematic": (0.0, 0.0)})))
-        self.assertFalse(gate(self.read({"no_draws_cost_edge": (1.0, 0.88),
-                                         "no_draws_normal_price": (1.0, 1.0)})))
-
-    def test_a_file_without_the_default_cell_is_outside_the_gate(self):
-        self.assertIsNone(gate(self.read({"defaults_cost_edge": (0.0, 0.0)})))
+    def test_the_gate_needs_e0a_and_e0b(self):
+        self.assertTrue(gate(self.read({"E0a": (1.0, 0.98), "E0b": (0.9, 1.0)})))
+        self.assertFalse(gate(self.read({"E0a": (1.0, 0.98), "E0b": (0.9, 0.88)})))
+        self.assertFalse(gate(self.read({"E0a": (0.8, 0.98), "E0b": (1.0, 1.0)})))
+        self.assertIsNone(gate(self.read({"other": (0.0, 0.0)})))
 
     def test_the_gate_reads_the_files_of_the_harness(self):
         folder = pathlib.Path(self.directory.name) / "run"
-        small = {"T": cells({"no_draws_cost_edge": {"tech_change": "none", "periods": 60}},
-                            CONTROLS, 3)}
+        small = {"T": cells({"E0a": {"tech_change": "none", "periods": 60}}, CONTROLS, 3)}
         run_experiment("T", jobs=2, folder=folder, experiments=small, quiet=True)
         found, = verdicts(read_cells(folder))
         self.assertEqual(found["seeds"], [3, 3])
         rows = read(folder)
-        passed = [sum(row["e0_pass"] == "True" for row in rows if row["population"] == control)
+        passed = [sum(row["gate_pass"] == "True" for row in rows if row["population"] == control)
                   for control in CONTROLS]
-        self.assertEqual(found["passed"], passed)
+        self.assertEqual(found["counts"]["gate"], passed)
 
 
 if __name__ == "__main__":

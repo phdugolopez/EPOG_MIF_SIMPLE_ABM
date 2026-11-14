@@ -402,3 +402,56 @@ readings of `v5-choices.md`.
     times v4).
 26. **The viewer** (`show_run.py`) stays as an analysis tool outside the model, with the
     options of version 5.
+
+## 15. The runs of stage 4: the gate at the baseline
+
+`python3 -m experiments.harness E0 --jobs 10` on commit "Stage 4", seeds 10,000 to 10,049,
+200 runs, no error, 8 s; `python3 -m experiments.gate outputs/E0` ends with status 1.
+
+**The gate does not hold: E0a fails in the all-unit-cost population.** Seeds that pass each
+line, of 50, all unit-cost and all profit-rate:
+
+| Line | E0a, unit cost | E0a, profit rate | E0b, unit cost | E0b, profit rate |
+| --- | --- | --- | --- | --- |
+| G1 rate of new plants within 10 % of r̄ | 50 | 50 | 46 | 48 |
+| G2 reverts to r̄ (ψ < 1, long-run deviation within 10 %) | 50 | 50 | 46 | 49 |
+| G3 price within 10 % of the price of production, 5 crossings | 46 | 50 | 50 | 50 |
+| G4 industry rate below r_new, spread above 0 | 50 | 50 | 50 | 50 |
+| G5 demand lost ≤ 0.10, capacity over demand in 0.9–1.2 | 36 | 46 | 47 | 50 |
+| G6 capacity at the end | 50 | 50 | 50 | 50 |
+| **Every line** | **35** | **46** | **46** | **48** |
+| Holds (45 of 50 in both populations) | **no** | | **yes** | |
+
+What fails, seed by seed:
+
+- **E0a, all unit-cost (15 seeds fail).** G5 fails in 14, always on capacity, never on
+  demand lost (at most 0.003): mean capacity over demand 1.21 to 1.36 (seeds 10005, 10006,
+  10008, 10011, 10012, 10019, 10028, 10029, 10036, 10041, 10043, 10045, 10046, 10049). G3
+  fails in 4 on the crossings alone (2, 3, 4 and 4 crossings; the mean price is 0.985 to
+  1.000): seeds 10006, 10011, 10036 (also G5) and 10047. Over the 50 seeds capacity over
+  demand averages 1.172 (1.085 to 1.364).
+- **E0a, all profit-rate (4 seeds fail, holds alone).** G5 on capacity in all 4: 1.21 to
+  1.26 (seeds 10000, 10008, 10010, 10039). Mean 1.146.
+- **E0b (holds: 46 and 48).** Unit cost: 4 seeds fail G1 and G2 (r_new 0.176 to 0.180),
+  three of them also G5 (demand lost 0.109 to 0.116, capacity 0.89 to 0.90). Profit rate:
+  2 seeds fail G1 (r_new 0.177 and 0.178), one also G2. Demand lost averages 0.061 and
+  0.048, as section 9 of the specification expects.
+
+**Not an error of the code.** Without technical change every technique is published, so
+`knowledge` = published is v4's rule, and the code is v4 at 30 firms and a payout of 0.4. On
+the pilot's own seeds, 0 to 29 (test seeds), the same code gives 29 and 28 seeds of 30, the
+pilot's numbers (`v5-model.md`, section 5): the pilot is reproduced. The failure is one of
+seeds. The pilot's margin on G5 was thin: without technical change capacity over demand
+averages 1.135 and 1.147 on seeds 0 to 29, against a ceiling of 1.2, and on seeds 10,000 to
+10,049 more seeds cross it.
+
+**What is not run.** As the planning prompt says, nothing after the gate: not the open rules
+of section 8 (stage 5), no mixed population, none of E1 to E7, the robustness checks or the
+screening (stage 6), no read of the hypotheses (stage 7). No share won has been computed on
+an experiment seed.
+
+**What waits for the group.** The ceiling of 1.2 in G5 is a convention set on 14 November
+(`v5-model.md`, section 5, and the third decision of section 9); the line that fails is
+that ceiling, without technical change, in the all-unit-cost population. Whether to keep
+the gate as it is, change a convention, or change the model is the group's decision, to
+take before the runs continue; the build does not settle it by looking at this result.

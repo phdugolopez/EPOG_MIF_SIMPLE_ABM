@@ -85,9 +85,12 @@ The harness starts its workers by `spawn`: call it from a module or a script fil
 
 ## Where the build stands
 
-Stages 0 to 3 are done: the plan and the register; the period tables of v4 for seeds 0 to 4
-stored as the reference (`tests/fixtures/`); the deletion; then `knowledge`, the baseline of
-30 firms and a payout of 0.4, the `reserve` levels `flow` and `all_funds`, and the six
-measures. With `knowledge` = true, one firm per pair, a payout of 0.5 and `entry_label` =
-share the model gives every column of the reference, exactly. A run at the baseline takes
-about 0.3 s. The stages are in section 13 of `docs/design/v5-plan.md`.
+Stages 0 to 4 are done; **the gate does not hold at the baseline, so the build stopped
+there**, as the planning prompt says. Stages 0 to 3: the plan and the register; the v4
+reference (`tests/fixtures/`, reproduced exactly under `knowledge` = true, one firm per
+pair, a payout of 0.5); the deletion; `knowledge`, 30 firms and a payout of 0.4, the
+`reserve` levels `flow` and `all_funds`, the six measures. Stage 4: the gate as columns of
+the run row and `experiments/gate.py`. On seeds 10,000 to 10,049 E0b holds (46 and 48 of
+50) and E0a does not (35 and 46): in the all-unit-cost population 14 seeds have capacity
+above 1.2 times demand (G5) and 4 too few price crossings (G3). The read is in section 15
+of `docs/design/v5-plan.md`. Stages 5 to 7 wait for the group's decision on the gate.
