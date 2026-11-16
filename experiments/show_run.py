@@ -5,11 +5,11 @@ v5-plan.md, section 14, gap 26).
 
 Any parameter is given as name=value and converted by the type of its field in Parameters;
 population is mixed (default), all_unit_cost or all_profit_rate. --firms draws one line a
-firm in the price and selection panels, --name names the output folder, --no-figure writes
-the tables alone. The files go to outputs/runs/<name>/: periods.csv (the period table),
-firms.csv (one row per firm and period), prices.csv (how the prices vary, one row a period),
-run.csv (the run row), run.txt (the read-out) and run.pdf, run.png (the figure, where
-matplotlib is installed).
+firm in the price and selection panels (the last panel always has one line a firm), --name
+names the output folder, --no-figure writes the tables alone. The files go to
+outputs/runs/<name>/: periods.csv (the period table), firms.csv (one row per firm and
+period), prices.csv (how the prices vary, one row a period), run.csv (the run row), run.txt
+(the read-out) and run.pdf, run.png (the figure, where matplotlib is installed).
 
 The viewer steps the model itself: model.build, then the functions of scheduler.STEPS in
 order and close_period, period after period. It reads the firms after steps 3, 5 and 6, so
@@ -132,6 +132,12 @@ def trace(params: Parameters, seed: int):
     return industry, firm_rows
 
 
+def posts_price(row: dict) -> bool:
+    """Whether a firm's row holds a price it posted this period: it has a plant in operation.
+    An entrant of the period has none yet; a firm left without one keeps an old price."""
+    return row["plants"] > 0 and not row["entered"]
+
+
 def price_spread(period_rows: list[dict], firm_rows: list[dict]) -> list[dict]:
     """How the prices vary, one row a period. Across firms: the posted prices of the firms
     with a plant in operation, their lowest, highest, mean, standard deviation, coefficient of
@@ -145,8 +151,7 @@ def price_spread(period_rows: list[dict], firm_rows: list[dict]) -> list[dict]:
     for period in industry:
         t = period["t"]
         # The firms that post a price at step 3: those with a plant in operation.
-        prices = [row["price"] for row in firm_rows
-                  if row["t"] == t and row["plants"] > 0 and not row["entered"]]
+        prices = [row["price"] for row in firm_rows if row["t"] == t and posts_price(row)]
         row = dict.fromkeys(PRICE_COLUMNS)
         row.update(t=t, priced=len(prices), price_over_reg=period["price_over_reg"],
                    war=period["war"])
@@ -290,9 +295,9 @@ def add_legend(axis, columns: int = 2) -> None:
 
 def draw(period_rows: list[dict], firm_rows: list[dict], params: Parameters, title: str,
          by_firm: bool = False):
-    """The figure of a run: twelve panels on one time axis, each for one question. Blue is the
-    unit-cost label and orange the profit-rate label in every panel; no panel has a second
-    axis. Returns the matplotlib figure."""
+    """The figure of a run: thirteen panels on one time axis, each for one question; the last
+    is as wide as the figure. Blue is the unit-cost label and orange the profit-rate label in
+    every panel; no panel has a second axis. Returns the matplotlib figure."""
     import matplotlib.pyplot as plt
 
     from figures import style
@@ -313,8 +318,9 @@ def draw(period_rows: list[dict], firm_rows: list[dict], params: Parameters, tit
     for row in firm_rows:
         firms.setdefault(row["firm"], []).append(row)
 
-    figure, panels = plt.subplots(6, 2, figsize=(style.WIDTH * 1.5, 13.2), sharex=True,
-                                  constrained_layout=True)
+    figure, panels = plt.subplots(7, 2, figsize=(style.WIDTH * 1.5, 16.2), sharex=True,
+                                  constrained_layout=True,
+                                  gridspec_kw={"height_ratios": [1, 1, 1, 1, 1, 1, 1.35]})
     figure.suptitle(title, x=0.01, ha="left", fontsize=9.5)
 
     # Prices.
@@ -491,9 +497,32 @@ def draw(period_rows: list[dict], firm_rows: list[dict], params: Parameters, tit
     axis.axhline(0.0, color=style.AXIS, linewidth=0.8)
     add_legend(axis, columns=1)
 
+    # The price of every firm: the last row is one panel as wide as the figure.
+    grid = panels[6][0].get_gridspec()
+    for axis in panels[6]:
+        axis.remove()
+    axis = figure.add_subplot(grid[6, :], sharex=panels[0][0])
+    axis.set_title("What price does each firm post? One line a firm with a plant in "
+                   "operation, over the price of production")
+    reg_at = dict(zip(periods, reg))
+    for history in firms.values():
+        # The firm's price in the periods it posts one; nan elsewhere, where its line breaks.
+        posted = [row["price"] if posts_price(row) else nan for row in history]
+        # The dots show a firm that posts in one period alone, which a line would not.
+        axis.plot([row["t"] for row in history],
+                  over(posted, [reg_at[row["t"]] for row in history]),
+                  color=colour[history[0]["label"]], linewidth=0.6, alpha=0.8,
+                  marker="o", markersize=1.2, markeredgewidth=0.0)
+    for label in colour:
+        axis.plot([], [], color=colour[label], label=f"a firm, {name[label]}")
+    axis.axhline(1.0, color=style.AXIS, linewidth=0.8)
+    add_legend(axis)
+    axis.set_xlabel("Period")
+    axis.set_xlim(periods[0], periods[-1])
+
+    # The row above the wide panel keeps its own period labels: its panels are half as wide.
     for axis in panels[5]:
-        axis.set_xlabel("Period")
-        axis.set_xlim(periods[0], periods[-1])
+        axis.tick_params(labelbottom=True)
     return figure
 
 

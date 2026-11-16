@@ -8,8 +8,8 @@ import unittest
 from dataclasses import replace
 from math import fsum, log
 
-from experiments.show_run import (FIRM_COLUMNS, PRICE_COLUMNS, convert, price_spread,
-                                  read_settings, run_name, show_run, trace)
+from experiments.show_run import (FIRM_COLUMNS, PRICE_COLUMNS, convert, draw, posts_price,
+                                  price_spread, read_settings, run_name, show_run, trace)
 from model.model import run
 from model.outputs import KEYS
 from parameters import LABELS, Parameters
@@ -117,6 +117,16 @@ class TestPriceSpread(unittest.TestCase):
             self.assertEqual(row["price_over_reg"], period["price_over_reg"])
             self.assertEqual(row["war"], period["war"])
 
+    def test_the_lowest_and_highest_are_over_the_firms_with_a_plant_in_operation(self):
+        for row in self.rows:
+            posted = [firm["price"] for firm in self.firm_rows
+                      if firm["t"] == row["t"] and posts_price(firm)]
+            self.assertEqual(row["priced"], len(posted))
+            self.assertEqual((row["low"], row["high"]), (min(posted), max(posted)))
+        entrants = [firm for firm in self.firm_rows if firm["entered"]]
+        self.assertTrue(entrants)
+        self.assertFalse(any(posts_price(firm) for firm in entrants))
+
     def test_the_dispersion_is_consistent(self):
         for row in self.rows:
             if row["priced"] == 0:
@@ -215,6 +225,27 @@ class TestFiles(unittest.TestCase):
             folder = show_run(["periods=40"], seed=1, by_firm=by_firm, folder=self.base)
             self.assertGreater((folder / "run.pdf").stat().st_size, 10000)
             self.assertGreater((folder / "run.png").stat().st_size, 10000)
+
+    @unittest.skipUnless(HAS_MATPLOTLIB, "matplotlib is not installed with this interpreter")
+    def test_the_last_panel_has_one_line_a_firm_that_posts_a_price(self):
+        params = replace(Parameters(), periods=40)
+        industry, firm_rows = trace(params, seed=1)
+        figure = draw(industry.rows, firm_rows, params, "a title")
+        self.assertEqual(len(figure.axes), 13)
+        last = figure.axes[-1]
+        self.assertIn("each firm", last.get_title(loc="left"))
+        # The lines with a dot a period: one a firm, the legend's and the reference aside.
+        drawn = [line for line in last.get_lines() if line.get_marker() == "o"]
+        self.assertEqual(len(drawn), len({row["firm"] for row in firm_rows}))
+        # Their envelope is the band of the panel before: the lowest and highest posted price.
+        spread = price_spread(industry.rows, firm_rows)
+        reg = [row["reg_price"] for row in industry.rows[::2]]
+        for row, level in zip(spread, reg):
+            at = [line.get_ydata()[list(line.get_xdata()).index(row["t"])] for line in drawn
+                  if row["t"] in line.get_xdata()]
+            at = [value for value in at if value == value]
+            self.assertAlmostEqual(min(at), row["low"] / level)
+            self.assertAlmostEqual(max(at), row["high"] / level)
 
     @unittest.skipIf(HAS_MATPLOTLIB, "matplotlib is installed with this interpreter")
     def test_without_matplotlib_the_tables_are_written_and_the_figure_is_not(self):
