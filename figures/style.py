@@ -18,6 +18,11 @@ INK, SECONDARY, MUTED = "#0b0b0b", "#52514e", "#898781"
 GRID, AXIS = "#e1e0d9", "#c3c2b7"
 UNIT_COST, PROFIT_RATE = "#2a78d6", "#eb6834"
 LOW, HIGH = "#6da7ec", "#184f95"
+# A firm that entered after period 0 takes the light step of its label's hue.
+ENTRANT = {"shaikh": "#8fbcf0", "okishio": "#f5ae90"}
+# The size of a firm, from small to large, in its label's hue.
+SIZE_RAMP = {"shaikh": ("#e3eefb", UNIT_COST, "#123e78"),
+             "okishio": ("#fce6dc", PROFIT_RATE, "#8a3211")}
 LINE, MARKER, RING = 1.5, 6.5, 1.5        # points: 2 px lines, 8 px markers, 2 px surface ring
 WIDTH = 6.3                               # inches: the text width of the report
 FOLDER = pathlib.Path("outputs/figures")

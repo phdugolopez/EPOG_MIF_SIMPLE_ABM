@@ -9,7 +9,8 @@ from dataclasses import replace
 from math import fsum, log
 
 from experiments.show_run import (FIRM_COLUMNS, PRICE_COLUMNS, convert, draw, posts_price,
-                                  price_spread, read_settings, run_name, show_run, trace)
+                                  price_spread, quantile, read_settings, run_name, show_run,
+                                  size_shares, trace)
 from model.model import run
 from model.outputs import KEYS
 from parameters import LABELS, Parameters
@@ -145,6 +146,29 @@ class TestPriceSpread(unittest.TestCase):
                 self.assertAlmostEqual(now["change"], log(now["price"] / before["price"]))
 
 
+class TestSizes(unittest.TestCase):
+    def test_the_shares_of_a_period_are_those_of_the_firms_in_operation(self):
+        params = replace(Parameters(), periods=40)
+        industry, firm_rows = trace(params, seed=0)
+        shares = size_shares(firm_rows)
+        self.assertEqual(sorted(shares), list(range(40)))
+        for t, values in shares.items():
+            in_operation = [row for row in firm_rows if row["t"] == t and row["plants"] > 0]
+            self.assertEqual(len(values), len(in_operation))
+            self.assertEqual(values, sorted(values))
+            self.assertAlmostEqual(fsum(values), 1.0)
+            capacity = fsum(row["capacity"] for row in industry.rows if row["t"] == t)
+            largest = max(row["capacity"] for row in in_operation)
+            self.assertAlmostEqual(values[-1], largest / capacity)
+
+    def test_a_quantile_is_interpolated_between_two_values(self):
+        self.assertEqual(quantile([1.0, 2.0, 4.0], 0.0), 1.0)
+        self.assertEqual(quantile([1.0, 2.0, 4.0], 0.5), 2.0)
+        self.assertEqual(quantile([1.0, 2.0, 4.0], 0.75), 3.0)
+        self.assertEqual(quantile([1.0, 2.0, 4.0], 1.0), 4.0)
+        self.assertEqual(quantile([5.0], 0.9), 5.0)
+
+
 class TestSettings(unittest.TestCase):
     def test_a_value_is_converted_by_the_type_of_its_field(self):
         self.assertEqual(convert("bias", "0.5"), 0.5)
@@ -231,7 +255,7 @@ class TestFiles(unittest.TestCase):
         params = replace(Parameters(), periods=40)
         industry, firm_rows = trace(params, seed=1)
         figure = draw(industry.rows, firm_rows, params, "a title")
-        self.assertEqual(len(figure.axes), 13)
+        self.assertEqual(len(figure.axes), 16)
         last = figure.axes[-1]
         self.assertIn("each firm", last.get_title(loc="left"))
         # The lines with a dot a period: one a firm, the legend's and the reference aside.

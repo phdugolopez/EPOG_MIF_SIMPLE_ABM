@@ -53,8 +53,10 @@ def main(seed: int = 0):
     price.set_ylim(top=1.25 * highest)
     price.legend(ncols=3, **legend)
 
-    volume.axhspan(1.0, params.u_max, color=style.MUTED, alpha=0.15, linewidth=0,
-                   label="overtime band")
+    # With capacity between demand / u_max and demand, the industry serves demand only above
+    # normal capacity; with less, demand is lost.
+    volume.axhspan(1.0 / params.u_max, 1.0, color=style.MUTED, alpha=0.22, linewidth=0,
+                   label="demand met only with overtime")
     volume.plot(periods, over(capacity, demand), color=style.INK, label="capacity over demand")
     volume.plot(periods, over(sales, demand), color=style.MUTED, linewidth=1.0,
                 label="sales over demand")

@@ -5,11 +5,12 @@ v5-plan.md, section 14, gap 26).
 
 Any parameter is given as name=value and converted by the type of its field in Parameters;
 population is mixed (default), all_unit_cost or all_profit_rate. --firms draws one line a
-firm in the price and selection panels (the last panel always has one line a firm), --name
-names the output folder, --no-figure writes the tables alone. The files go to
-outputs/runs/<name>/: periods.csv (the period table), firms.csv (one row per firm and
-period), prices.csv (how the prices vary, one row a period), run.csv (the run row), run.txt
-(the read-out) and run.pdf, run.png (the figure, where matplotlib is installed).
+firm in the price and selection panels (the last panels always show every firm: its
+capacity, then its price), --name names the output folder, --no-figure writes the tables
+alone. The files go to outputs/runs/<name>/: periods.csv (the period table), firms.csv (one
+row per firm and period), prices.csv (how the prices vary, one row a period), run.csv (the
+run row), run.txt (the read-out) and run.pdf, run.png (the figure, where matplotlib is
+installed).
 
 The viewer steps the model itself: model.build, then the functions of scheduler.STEPS in
 order and close_period, period after period. It reads the firms after steps 3, 5 and 6, so
@@ -169,6 +170,28 @@ def price_spread(period_rows: list[dict], firm_rows: list[dict]) -> list[dict]:
     return rows
 
 
+def size_shares(firm_rows: list[dict]) -> dict[int, list[float]]:
+    """The size distribution of a period: the share of the industry's capacity in operation
+    of each firm that has some, from the smallest to the largest. By period."""
+    capacities = {}
+    for row in firm_rows:
+        if row["capacity"] > 0.0:
+            capacities.setdefault(row["t"], []).append(row["capacity"])
+    shares = {}
+    for t, values in capacities.items():
+        total = fsum(values)
+        shares[t] = sorted(value / total for value in values)
+    return shares
+
+
+def quantile(ordered: list[float], q: float) -> float:
+    """The quantile q of values in ascending order, interpolated between two of them."""
+    place = q * (len(ordered) - 1)
+    below = int(place)
+    above = min(below + 1, len(ordered) - 1)
+    return ordered[below] + (place - below) * (ordered[above] - ordered[below])
+
+
 def price_read_out(rows: list[dict], start: int) -> list[str]:
     """The lines of the read-out on the variability of prices, from period `start` on."""
     # The periods after the start, and the values of each measure that are defined there.
@@ -295,10 +318,13 @@ def add_legend(axis, columns: int = 2) -> None:
 
 def draw(period_rows: list[dict], firm_rows: list[dict], params: Parameters, title: str,
          by_firm: bool = False):
-    """The figure of a run: thirteen panels on one time axis, each for one question; the last
-    is as wide as the figure. Blue is the unit-cost label and orange the profit-rate label in
+    """The figure of a run: sixteen panels on one time axis, each for one question; the last
+    two are as wide as the figure. Blue is the unit-cost label and orange the profit-rate label in
     every panel; no panel has a second axis. Returns the matplotlib figure."""
     import matplotlib.pyplot as plt
+    import numpy
+    from matplotlib.collections import LineCollection
+    from matplotlib.colors import LinearSegmentedColormap
 
     from figures import style
 
@@ -318,9 +344,10 @@ def draw(period_rows: list[dict], firm_rows: list[dict], params: Parameters, tit
     for row in firm_rows:
         firms.setdefault(row["firm"], []).append(row)
 
-    figure, panels = plt.subplots(7, 2, figsize=(style.WIDTH * 1.5, 16.2), sharex=True,
+    heights = [1, 1, 1, 1, 1, 1, 1.15, 1.9, 1.35]
+    figure, panels = plt.subplots(9, 2, figsize=(style.WIDTH * 1.5, 23.4), sharex=True,
                                   constrained_layout=True,
-                                  gridspec_kw={"height_ratios": [1, 1, 1, 1, 1, 1, 1.35]})
+                                  gridspec_kw={"height_ratios": heights})
     figure.suptitle(title, x=0.01, ha="left", fontsize=9.5)
 
     # Prices.
@@ -353,8 +380,10 @@ def draw(period_rows: list[dict], firm_rows: list[dict], params: Parameters, tit
     # Capacity and sales.
     axis = panels[0][1]
     axis.set_title("When is the industry short, and when does it work overtime?")
-    axis.axhspan(1.0, params.u_max, color=style.MUTED, alpha=0.15, linewidth=0,
-                 label="overtime band")
+    # With capacity between demand / u_max and demand, the industry serves demand only above
+    # normal capacity; with less, demand is lost.
+    axis.axhspan(1.0 / params.u_max, 1.0, color=style.MUTED, alpha=0.22, linewidth=0,
+                 label="demand met only with overtime")
     axis.plot(periods, over(both("capacity"), demand), color=style.INK,
               label="capacity over demand")
     axis.plot(periods, over(both("sales"), demand), color=style.MUTED, linewidth=1.0,
@@ -497,11 +526,81 @@ def draw(period_rows: list[dict], firm_rows: list[dict], params: Parameters, tit
     axis.axhline(0.0, color=style.AXIS, linewidth=0.8)
     add_legend(axis, columns=1)
 
-    # The price of every firm: the last row is one panel as wide as the figure.
-    grid = panels[6][0].get_gridspec()
-    for axis in panels[6]:
+    # Whose capacity: one layer a firm, the unit-cost label below, each label in order of entry.
+    axis = panels[6][0]
+    axis.set_title("Whose capacity is it? Capacity over demand, one layer a firm;\n"
+                   "the light layers are the entrants")
+    demand_at = dict(zip(periods, demand))
+    stacked = dict.fromkeys(periods, 0.0)
+    tops = []
+    # The firms of the unit-cost label first; inside a label, in the order they came.
+    in_order = sorted(firms, key=lambda number: (firms[number][0]["label"] != "shaikh", number))
+    for number in in_order:
+        # The periods in which the firm has capacity in operation.
+        history = [row for row in firms[number] if row["capacity"] > 0.0]
+        if not history:
+            continue
+        times = [row["t"] for row in history]
+        layer = [row["capacity"] / demand_at[row["t"]] for row in history]
+        base = [stacked[t] for t in times]
+        shade = colour[history[0]["label"]]
+        if history[0]["born"] > 0:
+            shade = style.ENTRANT[history[0]["label"]]
+        axis.bar(times, layer, bottom=base, width=1.0, color=shade, linewidth=0)
+        for t, height in zip(times, layer):
+            stacked[t] += height
+            tops.append([(t - 0.5, stacked[t]), (t + 0.5, stacked[t])])
+    # A hairline of the surface between two firms.
+    axis.add_collection(LineCollection(tops, colors=style.SURFACE, linewidths=0.35))
+    for label in ("shaikh", "okishio"):
+        axis.fill_between([], [], color=colour[label], linewidth=0, label=name[label])
+    axis.axhline(1.0, color=style.INK, linewidth=0.8, label="demand")
+    axis.set_ylim(0.0, 1.02 * max(stacked.values()))
+    add_legend(axis, columns=3)
+
+    # The size distribution: the shares of capacity of the firms, period by period.
+    axis = panels[6][1]
+    axis.set_title("How unequal are the firms? Share of the industry's capacity, in %")
+    shares = size_shares(firm_rows)
+
+    def cut(q: float) -> list[float]:
+        """A quantile of the firms' shares by period, in %; nan without a firm in operation."""
+        return [100.0 * quantile(shares[t], q) if t in shares else nan for t in periods]
+
+    axis.fill_between(periods, cut(0.1), cut(0.9), color=style.MUTED, alpha=0.18, linewidth=0,
+                      label="8 firms in 10")
+    axis.fill_between(periods, cut(0.25), cut(0.75), color=style.MUTED, alpha=0.38,
+                      linewidth=0, label="half of the firms")
+    axis.plot(periods, cut(0.5), color=style.SECONDARY, linewidth=1.0, label="median firm")
+    axis.plot(periods, cut(1.0), color=style.INK, label="largest firm")
+    axis.set_ylim(bottom=0.0)
+    add_legend(axis)
+
+    # The last two rows are one panel each, as wide as the figure.
+    grid = panels[7][0].get_gridspec()
+    for axis in list(panels[7]) + list(panels[8]):
         axis.remove()
-    axis = figure.add_subplot(grid[6, :], sharex=panels[0][0])
+
+    # Who grows: one row a firm, in the order of entry; the tint is its capacity.
+    axis = figure.add_subplot(grid[7, :], sharex=panels[0][0])
+    largest = max(row["capacity"] for row in firm_rows)
+    axis.set_title("Who grows, and when? One row a firm, in the order of entry; the darker, "
+                   f"the larger (up to {largest / params.plant_size:.0f} plants)")
+    tints = {label: LinearSegmentedColormap.from_list(label, style.SIZE_RAMP[label])
+             for label in colour}
+    picture = numpy.ones((len(firms), len(periods), 3))
+    for line, number in enumerate(sorted(firms)):
+        for row in firms[number]:
+            # A square root, so that the small firms do not all take the same tint.
+            tint = tints[row["label"]](sqrt(row["capacity"] / largest))
+            picture[line, row["t"] - periods[0]] = tint[:3]
+    axis.imshow(picture, aspect="auto", interpolation="nearest",
+                extent=(periods[0] - 0.5, periods[-1] + 0.5, len(firms) + 0.5, 0.5))
+    axis.grid(False)
+    axis.tick_params(labelbottom=False)
+
+    # The price of every firm.
+    axis = figure.add_subplot(grid[8, :], sharex=panels[0][0])
     axis.set_title("What price does each firm post? One line a firm with a plant in "
                    "operation, over the price of production")
     reg_at = dict(zip(periods, reg))
@@ -520,8 +619,8 @@ def draw(period_rows: list[dict], firm_rows: list[dict], params: Parameters, tit
     axis.set_xlabel("Period")
     axis.set_xlim(periods[0], periods[-1])
 
-    # The row above the wide panel keeps its own period labels: its panels are half as wide.
-    for axis in panels[5]:
+    # The row above the wide panels keeps its own period labels: its panels are half as wide.
+    for axis in panels[6]:
         axis.tick_params(labelbottom=True)
     return figure
 
